@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>RPS — Web3 Cyber Arcade Game</title>
+  
+  <!-- Cyberpunk & Arcade Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,400;0,600;0,700;1,700;1,800;1,900&family=JetBrains+Mono:wght@500;700;800&family=Rajdhani:wght@500;600;700;800&family=Orbitron:wght@800;900&display=swap" rel="stylesheet">
+  
+  <!-- Stylesheets -->
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/game.css">
+  
+  <!-- Favicon / Theme -->
+  <meta name="theme-color" content="#07070a">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚔️</text></svg>">
+</head>
+<body>
+
+  <!-- Screen VFX Canvas & Overlays -->
+  <canvas id="vfx-canvas"></canvas>
+  <div id="flash-overlay"></div>
+
+  <!-- App Shake Root Container -->
+  <div id="app-root">
+
+    <!-- ====================================================================
+         HUD HEADER
+         ==================================================================== -->
+    <header class="hud-header">
+      <div class="brand-container">
+        <div class="brand-logo">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+          </svg>
+        </div>
+        <div class="brand-name glitch-text" data-text="RPS">RPS</div>
+        <span class="brand-badge">WEB3 ARCADE</span>
+      </div>
+
+      <!-- Desktop Navigation -->
+      <nav class="hud-nav">
+        <button class="nav-link active" data-navigate="home" data-page="home">Home</button>
+        <button class="nav-link" data-navigate="play" data-page="play">Play Arena</button>
+        <button class="nav-link" data-navigate="leaderboard" data-page="leaderboard">Leaderboard</button>
+        <button class="nav-link" data-navigate="profile" data-page="profile">Profile</button>
+        <button class="nav-link" data-navigate="wallet" data-page="wallet">Wallet</button>
+        <button class="nav-link" data-navigate="settings" data-page="settings">Settings</button>
+      </nav>
+
+      <!-- HUD Actions / Status -->
+      <div class="hud-actions">
+        <!-- RPS Coin Balance Chip -->
+        <div class="coin-chip" data-navigate="wallet" title="Your RPS Coin Balance">
+          <div class="coin-icon">⬡</div>
+          <span class="coin-amount" id="hud-coin-amount">1,250</span>
+          <span class="coin-ticker">RPS</span>
+        </div>
+
+        <!-- Wallet Button -->
+        <button class="btn btn-primary btn-sm" id="hud-wallet-btn">
+          <svg style="width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;" viewBox="0 0 24 24"><path d="M19 7h-1V6a3 3 0 0 0-3-3H5a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-8a3 3 0 0 0-3-3zm-1 9h-2a1 1 0 0 1 0-2h2v2z"/></svg>
+          CONNECT
+        </button>
+      </div>
+    </header>
+
+    <!-- ====================================================================
+         MAIN APP PAGES CONTAINER
+         ==================================================================== -->
+    <main class="app-main">
+
+      <!-- ------------------------------------------------------------------
+           PAGE 1: HOME
+           ------------------------------------------------------------------ -->
+      <section id="page-home" class="page-view active">
+        <div style="display:flex;flex-direction:column;align-items:center;text-align:center;margin: 1.5rem 0 3rem;">
+          
+          <!-- Live Indicator & Tagline -->
+          <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1.5rem;flex-wrap:wrap;justify-content:center;">
+            <div class="live-indicator">
+              <span class="pulse-dot"></span>
+              <span id="home-online-count">1,420</span> PLAYERS ONLINE
+            </div>
+            <div class="tagline">CHOOSE. FIGHT. WIN.</div>
+          </div>
+
+          <!-- Hero Headline -->
+          <h1 style="font-size:clamp(2.5rem, 6vw, 4.5rem);font-weight:900;line-height:1.1;letter-spacing:0.12em;margin-bottom:1rem;" class="glitch-text" data-text="PVP ROCK PAPER SCISSORS">
+            PVP ROCK PAPER SCISSORS
+          </h1>
+          <p style="color:var(--text-muted);max-width:580px;font-size:1.1rem;margin-bottom:2.5rem;">
+            Instant real-time cryptographic duels on the blockchain. Pick your move, lock in, and conquer opponents in high-stakes cyber clashes.
+          </p>
+
+          <!-- Big Cinematic PLAY Button -->
+          <button class="btn btn-cinematic-play" id="home-play-btn" style="margin-bottom:2.5rem;">
+            ⚔️ PLAY RPS ARENA
+          </button>
+
+          <!-- Player Quick Stats Bar -->
+          <div style="display:flex;gap:1.5rem;background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:12px;padding:0.75rem 1.75rem;align-items:center;margin-bottom:2.5rem;">
+            <div style="display:flex;flex-direction:column;align-items:center;">
+              <span style="font-size:0.7rem;color:var(--text-muted);font-family:var(--font-display);">BALANCE</span>
+              <span style="font-family:var(--font-mono);font-weight:800;color:var(--neon-amber);" id="home-coin-val">1,250</span>
+            </div>
+            <div style="width:1px;height:24px;background:var(--border-subtle);"></div>
+            <div style="display:flex;flex-direction:column;align-items:center;">
+              <span style="font-size:0.7rem;color:var(--text-muted);font-family:var(--font-display);">MODE</span>
+              <span style="font-family:var(--font-mono);font-weight:800;color:var(--neon-cyan);">1v1 DUEL</span>
+            </div>
+            <div style="width:1px;height:24px;background:var(--border-subtle);"></div>
+            <div style="display:flex;flex-direction:column;align-items:center;">
+              <span style="font-size:0.7rem;color:var(--text-muted);font-family:var(--font-display);">STAKE REWARD</span>
+              <span style="font-family:var(--font-mono);font-weight:800;color:var(--neon-green);">+100 RPS</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2-Column Home Grid: Leaderboard Preview & Recent Battles -->
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(320px, 1fr));gap:1.5rem;width:100%;">
+          
+          <!-- Top 3 Leaderboard Card -->
+          <div class="cyber-card">
+            <div class="cyber-card-header">
+              <div class="card-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.45 1-1 1H7c-.55 0-1-.45-1-1v-2.34"/><path d="M18 17v-2.34"/><path d="M14 17h-4"/><path d="M12 2v20"/></svg>
+                TOP CHAMPIONS
+              </div>
+              <button class="btn btn-ghost btn-sm" data-navigate="leaderboard">VIEW ALL</button>
+            </div>
+            <div class="battles-list" id="home-leaderboard-preview">
+              <!-- Rendered dynamically -->
+            </div>
+          </div>
+
+          <!-- Live Battles Feed -->
+          <div class="cyber-card">
+            <div class="cyber-card-header">
+              <div class="card-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                RECENT BATTLES
+              </div>
+              <span class="rank-badge-sm" style="color:var(--neon-green);">LIVE FEED</span>
+            </div>
+            <div class="battles-list" id="home-battles-list">
+              <!-- Rendered dynamically -->
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ------------------------------------------------------------------
+           PAGE 2: PLAY ARENA
+           ------------------------------------------------------------------ -->
+      <section id="page-play" class="page-view">
+        <div class="arena-container">
+          
+          <!-- Matchmaking Radar Screen -->
+          <div id="game-matchmaking-screen" class="matchmaking-view active">
+            <div class="radar-scanner"></div>
+            <div class="matchmaking-title match-status-title glitch-text" data-text="SEARCHING FOR OPPONENT...">
+              SEARCHING FOR OPPONENT...
+            </div>
+            <div class="matchmaking-status">
+              Scanning Cloudflare Edge nodes for active challenger...
+            </div>
+            <button class="btn btn-ghost" data-navigate="home">CANCEL MATCH</button>
+          </div>
+
+          <!-- Active Arena Screen -->
+          <div id="game-arena-screen" style="display:none;flex-direction:column;align-items:center;width:100%;">
+            
+            <!-- Match Header with Opponent & Player Info -->
+            <div class="match-arena-header">
+              
+              <!-- Player Side -->
+              <div class="fighter-card">
+                <div class="fighter-avatar-wrap">
+                  <div class="fighter-avatar player-glow" id="arena-player-avatar">⚡</div>
+                </div>
+                <div class="fighter-info">
+                  <div class="fighter-name" id="arena-player-name">CyberChallenger</div>
+                  <div class="fighter-meta" id="arena-player-meta">
+                    <span class="streak-tag">🔥 3 STREAK</span>
+                    <span class="rank-badge-sm">Platinum II</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Center Match Status & Countdown -->
+              <div class="match-status-center">
+                <span class="match-phase-badge">CHOOSING MOVE</span>
+                <div class="countdown-timer-box">
+                  <svg class="countdown-svg" viewBox="0 0 60 60">
+                    <circle class="countdown-circle-bg" cx="30" cy="30" r="25"/>
+                    <circle class="countdown-circle-bar" id="countdown-circle-bar" cx="30" cy="30" r="25"/>
+                  </svg>
+                  <span class="countdown-number" id="countdown-num">10</span>
+                </div>
+              </div>
+
+              <!-- Opponent Side -->
+              <div class="fighter-card opponent">
+                <div class="fighter-avatar-wrap">
+                  <div class="fighter-avatar opponent-glow" id="arena-opponent-avatar">⚔️</div>
+                </div>
+                <div class="fighter-info">
+                  <div class="fighter-name" id="arena-opponent-name">CyberSamurai</div>
+                  <div class="fighter-meta" id="arena-opponent-meta">
+                    <span class="streak-tag">🔥 4 STREAK</span>
+                    <span class="rank-badge-sm">Diamond III</span>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- Choice Selection Grid -->
+            <div class="choice-selection-area" id="choice-selection-area">
+              <div class="choice-prompt">
+                <span>SELECT YOUR WEAPON</span>
+              </div>
+
+              <div class="choices-grid">
+                
+                <!-- ROCK CARD -->
+                <div class="choice-card" data-choice="rock">
+                  <div class="choice-icon-wrap">
+                    <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+                  </div>
+                  <span class="choice-label">ROCK</span>
+                  <span class="choice-shortcut">[KEY 1 / R]</span>
+                </div>
+
+                <!-- PAPER CARD -->
+                <div class="choice-card" data-choice="paper">
+                  <div class="choice-icon-wrap">
+                    <svg viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
+                  </div>
+                  <span class="choice-label">PAPER</span>
+                  <span class="choice-shortcut">[KEY 2 / P]</span>
+                </div>
+
+                <!-- SCISSORS CARD -->
+                <div class="choice-card" data-choice="scissors">
+                  <div class="choice-icon-wrap">
+                    <svg viewBox="0 0 24 24"><path d="M9.64 7.64c.23-.5.36-1.05.36-1.64 0-2.21-1.79-4-4-4S2 3.79 2 6s1.79 4 4 4c.59 0 1.14-.13 1.64-.36L10 12l-2.36 2.36C7.14 14.13 6.59 14 6 14c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4c0-.59-.13-1.14-.36-1.64L12 14l7 7h3v-1L9.64 7.64zM6 8c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm0 12c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm6-7.5c-.28 0-.5-.22-.5-.5s.22-.5.5-.5.5.22.5.5-.22.5-.5.5zM19 3l-6 6 2 2 7-7V3h-3z"/></svg>
+                  </div>
+                  <span class="choice-label">SCISSORS</span>
+                  <span class="choice-shortcut">[KEY 3 / S]</span>
+                </div>
+
+              </div>
+
+              <!-- Waiting Status Banner -->
+              <div class="waiting-opponent-banner" id="waiting-opponent-banner">
+                <span class="pulse-dot"></span>
+                <span>CHOICE LOCKED! WAITING FOR OPPONENT...</span>
+              </div>
+            </div>
+
+            <!-- Clash Stage Area -->
+            <div class="battle-clash-stage" id="battle-clash-stage">
+              
+              <!-- Player Clash Fighter -->
+              <div class="clash-fighter" id="clash-fighter-player">
+                <div class="clash-avatar-halo" id="player-clash-icon"></div>
+                <span class="clash-fighter-label">YOU</span>
+              </div>
+
+              <!-- VS Center Collision Nexus -->
+              <div class="clash-center-nexus">
+                <span class="clash-vs-text glitch-text" data-text="CLASH!">VS</span>
+              </div>
+
+              <!-- Opponent Clash Fighter -->
+              <div class="clash-fighter opponent" id="clash-fighter-opponent">
+                <div class="clash-avatar-halo" id="opponent-clash-icon"></div>
+                <span class="clash-fighter-label">ENEMY</span>
+              </div>
+
+            </div>
+
+            <!-- Dramatic Result & Reward Sequence -->
+            <div class="result-sequence-container" id="result-sequence-container">
+              <div class="result-headline victory glitch-text" id="result-headline" data-text="VICTORY">
+                VICTORY
+              </div>
+              <div class="result-explanation" id="result-explanation">
+                ROCK CRUSHES SCISSORS!
+              </div>
+
+              <!-- Reward Box -->
+              <div class="reward-card">
+                <div class="reward-item">
+                  <span class="reward-item-label">MATCH OUTCOME</span>
+                  <span class="reward-item-val green" id="reward-coin-delta">+100 RPS</span>
+                </div>
+                <div style="width:1px;height:30px;background:var(--border-subtle);"></div>
+                <div class="reward-item">
+                  <span class="reward-item-label">CRYPTOGRAPHIC PROOF</span>
+                  <span class="reward-item-val" style="font-size:0.9rem;color:var(--text-muted);" id="result-proof-hash">proof_9fa2...81c</span>
+                </div>
+              </div>
+
+              <!-- Result Actions -->
+              <div class="result-actions">
+                <button class="btn btn-cinematic-play" id="rematch-btn">
+                  ⚔️ REMATCH [SPACE]
+                </button>
+                <button class="btn btn-ghost" id="back-home-btn">
+                  BACK TO HOME
+                </button>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ------------------------------------------------------------------
+           PAGE 3: PROFILE
+           ------------------------------------------------------------------ -->
+      <section id="page-profile" class="page-view">
+        <div style="display:flex;flex-direction:column;gap:2rem;max-width:900px;margin:0 auto;width:100%;">
+          
+          <!-- Profile Header Card -->
+          <div class="cyber-card" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1.5rem;">
+            <div style="display:flex;align-items:center;gap:1.5rem;">
+              <div style="width:80px;height:80px;border-radius:16px;background:linear-gradient(135deg, #13172c, #222b50);border:2px solid var(--neon-cyan);box-shadow:0 0 20px var(--neon-cyan-glow);display:flex;align-items:center;justify-content:center;font-size:2.5rem;" id="profile-avatar">
+                ⚡
+              </div>
+              <div>
+                <h2 style="font-size:1.8rem;margin-bottom:0.25rem;" id="profile-username">CyberChallenger</h2>
+                <div style="display:flex;align-items:center;gap:0.75rem;">
+                  <span class="rank-badge-sm" style="background:rgba(0, 240, 255, 0.15);color:var(--neon-cyan);" id="profile-rank">Platinum II</span>
+                  <span class="rank-badge-sm" style="color:var(--text-muted);">CALL-SIGN ACTIVE</span>
+                </div>
+              </div>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="edit-profile-btn">
+              ✏️ EDIT CALL-SIGN
+            </button>
+          </div>
+
+          <!-- Stats Grid -->
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span class="stat-label">VICTORIES</span>
+              <span class="stat-value green" id="profile-wins">14</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">DEFEATS</span>
+              <span class="stat-value crimson" id="profile-losses">6</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">WIN RATE</span>
+              <span class="stat-value cyan" id="profile-winrate">70%</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">CURRENT STREAK</span>
+              <span class="stat-value amber" id="profile-streak">3</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">BEST STREAK</span>
+              <span class="stat-value amber" id="profile-best-streak">7</span>
+            </div>
+          </div>
+
+          <!-- Match History Card -->
+          <div class="cyber-card">
+            <div class="cyber-card-header">
+              <div class="card-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                MATCH HISTORY
+              </div>
+            </div>
+            <div class="battles-list" id="profile-matches-list">
+              <!-- Rendered dynamically -->
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ------------------------------------------------------------------
+           PAGE 4: LEADERBOARD
+           ------------------------------------------------------------------ -->
+      <section id="page-leaderboard" class="page-view">
+        <div style="display:flex;flex-direction:column;gap:1.5rem;width:100%;">
+          
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;">
+            <div>
+              <h2 style="font-size:2rem;margin-bottom:0.25rem;">GLOBAL RANKINGS</h2>
+              <p style="color:var(--text-muted);">Top duelists across the decentralized RPS network</p>
+            </div>
+            <div class="live-indicator">
+              <span class="pulse-dot"></span>
+              SEASON 1 LIVE
+            </div>
+          </div>
+
+          <!-- Leaderboard Table -->
+          <div class="cyber-card" style="overflow-x:auto;">
+            <table style="width:100%;border-collapse:collapse;text-align:left;">
+              <thead>
+                <tr style="border-bottom:1px solid var(--border-subtle);font-family:var(--font-display);font-size:0.8rem;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;">
+                  <th style="padding:1rem;">RANK</th>
+                  <th style="padding:1rem;">DUELIST</th>
+                  <th style="padding:1rem;">WINS</th>
+                  <th style="padding:1rem;">WIN RATE</th>
+                  <th style="padding:1rem;">STREAK</th>
+                  <th style="padding:1rem;">RPS COINS</th>
+                </tr>
+              </thead>
+              <tbody id="leaderboard-rows">
+                <!-- Rendered dynamically -->
+              </tbody>
+            </table>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ------------------------------------------------------------------
+           PAGE 5: WALLET
+           ------------------------------------------------------------------ -->
+      <section id="page-wallet" class="page-view">
+        <div style="display:flex;flex-direction:column;gap:2rem;max-width:850px;margin:0 auto;width:100%;">
+          
+          <div>
+            <h2 style="font-size:2rem;margin-bottom:0.25rem;">WEB3 VAULT</h2>
+            <p style="color:var(--text-muted);">Manage your decentralized RPS Coins and on-chain interactions</p>
+          </div>
+
+          <!-- Balance & Web3 Card -->
+          <div class="cyber-card" style="display:flex;flex-direction:column;gap:1.5rem;">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;">
+              <div>
+                <span style="font-size:0.8rem;font-family:var(--font-display);color:var(--text-muted);letter-spacing:0.08em;">TOTAL VAULT BALANCE</span>
+                <div style="display:flex;align-items:baseline;gap:0.6rem;margin-top:0.25rem;">
+                  <span style="font-size:2.8rem;font-family:var(--font-mono);font-weight:900;color:var(--neon-amber);" id="wallet-coin-balance">1,250</span>
+                  <span style="font-family:var(--font-display);font-weight:800;color:var(--neon-amber);">RPS</span>
+                  <span style="color:var(--text-muted);font-family:var(--font-mono);font-size:0.9rem;" id="wallet-usd-val">≈ $100.00 USD</span>
+                </div>
+              </div>
+              <button class="btn btn-primary" id="wallet-page-action-btn">
+                CONNECT WEB3 WALLET
+              </button>
+            </div>
+
+            <!-- Address & Network Info -->
+            <div style="display:flex;gap:1.5rem;background:rgba(13, 15, 24, 0.9);border:1px solid var(--border-subtle);border-radius:10px;padding:1rem;flex-wrap:wrap;">
+              <div>
+                <span style="font-size:0.7rem;font-family:var(--font-display);color:var(--text-muted);">CONNECTED WALLET:</span>
+                <div style="font-family:var(--font-mono);font-size:0.85rem;color:#fff;" id="wallet-address-display">Not Connected</div>
+              </div>
+              <div style="width:1px;height:30px;background:var(--border-subtle);"></div>
+              <div>
+                <span style="font-size:0.7rem;font-family:var(--font-display);color:var(--text-muted);">NETWORK:</span>
+                <div style="font-family:var(--font-mono);font-size:0.85rem;color:var(--neon-cyan);" id="wallet-network-display">Disconnected</div>
+              </div>
+            </div>
+
+            <!-- Deposit / Withdraw Action Buttons -->
+            <div style="display:flex;gap:1rem;flex-wrap:wrap;">
+              <button class="btn btn-amber btn-lg" style="flex:1;" id="wallet-deposit-btn">
+                📥 DEPOSIT RPS
+              </button>
+              <button class="btn btn-ghost btn-lg" style="flex:1;" id="wallet-withdraw-btn">
+                📤 WITHDRAW RPS
+              </button>
+            </div>
+          </div>
+
+          <!-- Transaction History -->
+          <div class="cyber-card">
+            <div class="cyber-card-header">
+              <div class="card-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
+                TRANSACTION HISTORY
+              </div>
+            </div>
+            <div class="battles-list" id="wallet-tx-list">
+              <!-- Rendered dynamically -->
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ------------------------------------------------------------------
+           PAGE 6: SETTINGS
+           ------------------------------------------------------------------ -->
+      <section id="page-settings" class="page-view">
+        <div style="display:flex;flex-direction:column;gap:2rem;max-width:700px;margin:0 auto;width:100%;">
+          
+          <div>
+            <h2 style="font-size:2rem;margin-bottom:0.25rem;">SYSTEM CONFIGURATION</h2>
+            <p style="color:var(--text-muted);">Customize arcade audio, visual effects, and account preferences</p>
+          </div>
+
+          <!-- Audio Settings Card -->
+          <div class="cyber-card">
+            <div class="cyber-card-header">
+              <div class="card-title">🔊 AUDIO SETTINGS</div>
+            </div>
+            
+            <div style="display:flex;flex-direction:column;gap:1.25rem;">
+              <!-- Sound FX -->
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <div>
+                  <div style="font-weight:700;">Sound FX</div>
+                  <div style="font-size:0.8rem;color:var(--text-muted);">Impacts, clicks, selection and countdown sounds</div>
+                </div>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="setting-sound-toggle" checked>
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <!-- Sound Volume -->
+              <div class="form-group">
+                <label class="form-label">Sound FX Volume</label>
+                <input type="range" min="0" max="1" step="0.05" value="0.8" class="range-slider" id="setting-sound-vol">
+              </div>
+
+              <div style="height:1px;background:var(--border-subtle);"></div>
+
+              <!-- Music -->
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <div>
+                  <div style="font-weight:700;">Cyber Synth BGM</div>
+                  <div style="font-size:0.8rem;color:var(--text-muted);">Ambient cyber background synthesizer</div>
+                </div>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="setting-music-toggle" checked>
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <!-- Music Volume -->
+              <div class="form-group">
+                <label class="form-label">BGM Volume</label>
+                <input type="range" min="0" max="1" step="0.05" value="0.5" class="range-slider" id="setting-music-vol">
+              </div>
+            </div>
+          </div>
+
+          <!-- Visual Effects Settings Card -->
+          <div class="cyber-card">
+            <div class="cyber-card-header">
+              <div class="card-title">✨ VISUAL EFFECTS</div>
+            </div>
+            
+            <div style="display:flex;flex-direction:column;gap:1.25rem;">
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <div>
+                  <div style="font-weight:700;">Canvas Particle FX</div>
+                  <div style="font-size:0.8rem;color:var(--text-muted);">Sparks, floating cyber motes, victory bursts</div>
+                </div>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="setting-vfx-toggle" checked>
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <div>
+                  <div style="font-weight:700;">Screen Shake</div>
+                  <div style="font-size:0.8rem;color:var(--text-muted);">Dynamic haptic shake on clash impacts and urgent ticks</div>
+                </div>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="setting-shake-toggle" checked>
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <div>
+                  <div style="font-weight:700;">Cyber Glitch Distortions</div>
+                  <div style="font-size:0.8rem;color:var(--text-muted);">RGB text glitch animations on dramatic events</div>
+                </div>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="setting-glitch-toggle" checked>
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Account & Reset Card -->
+          <div class="cyber-card">
+            <div class="cyber-card-header">
+              <div class="card-title">⚙️ ACCOUNT & DATA</div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;">
+              <div>
+                <div style="font-weight:700;">Reset Local Sandbox Data</div>
+                <div style="font-size:0.8rem;color:var(--text-muted);">Clears cached match history and restores default state</div>
+              </div>
+              <button class="btn btn-crimson btn-sm" id="setting-reset-btn">
+                RESET ALL DATA
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ====================================================================
+         MOBILE NAVIGATION BAR (BOTTOM HUD)
+         ==================================================================== -->
+    <nav class="mobile-nav">
+      <div class="mobile-nav-item active" data-navigate="home" data-page="home">
+        <svg viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <span>Home</span>
+      </div>
+      <div class="mobile-nav-item" data-navigate="play" data-page="play">
+        <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        <span>Play</span>
+      </div>
+      <div class="mobile-nav-item" data-navigate="leaderboard" data-page="leaderboard">
+        <svg viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/></svg>
+        <span>Ranks</span>
+      </div>
+      <div class="mobile-nav-item" data-navigate="profile" data-page="profile">
+        <svg viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <span>Profile</span>
+      </div>
+      <div class="mobile-nav-item" data-navigate="wallet" data-page="wallet">
+        <svg viewBox="0 0 24 24"><path d="M19 7h-1V6a3 3 0 0 0-3-3H5a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-8a3 3 0 0 0-3-3zm-1 9h-2a1 1 0 0 1 0-2h2v2z"/></svg>
+        <span>Wallet</span>
+      </div>
+      <div class="mobile-nav-item" data-navigate="settings" data-page="settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>Config</span>
+      </div>
+    </nav>
+
+  </div>
+
+  <!-- ====================================================================
+       MODALS
+       ==================================================================== -->
+
+  <!-- Connect Wallet Modal -->
+  <div class="modal-backdrop" id="wallet-modal">
+    <div class="modal-container">
+      <button class="modal-close">&times;</button>
+      <div class="modal-title">
+        <svg style="width:24px;height:24px;stroke:var(--neon-cyan);fill:none;stroke-width:2;" viewBox="0 0 24 24"><path d="M19 7h-1V6a3 3 0 0 0-3-3H5a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-8a3 3 0 0 0-3-3zm-1 9h-2a1 1 0 0 1 0-2h2v2z"/></svg>
+        CONNECT WALLET
+      </div>
+      <div class="modal-subtitle">Select your preferred decentralized Web3 provider</div>
+
+      <div class="wallet-options-list">
+        <div class="wallet-option" data-provider="MetaMask">
+          <div class="wallet-meta">
+            <div class="wallet-icon-box">🦊</div>
+            <div>
+              <div class="wallet-name">MetaMask</div>
+              <div class="wallet-badge">Arbitrum / EVM</div>
+            </div>
+          </div>
+          <span style="font-family:var(--font-display);font-weight:700;color:var(--neon-cyan);font-size:0.8rem;">CONNECT →</span>
+        </div>
+
+        <div class="wallet-option" data-provider="Phantom">
+          <div class="wallet-meta">
+            <div class="wallet-icon-box">👻</div>
+            <div>
+              <div class="wallet-name">Phantom</div>
+              <div class="wallet-badge">Solana Network</div>
+            </div>
+          </div>
+          <span style="font-family:var(--font-display);font-weight:700;color:var(--neon-cyan);font-size:0.8rem;">CONNECT →</span>
+        </div>
+
+        <div class="wallet-option" data-provider="WalletConnect">
+          <div class="wallet-meta">
+            <div class="wallet-icon-box">🌐</div>
+            <div>
+              <div class="wallet-name">WalletConnect</div>
+              <div class="wallet-badge">Multi-Chain / Mobile</div>
+            </div>
+          </div>
+          <span style="font-family:var(--font-display);font-weight:700;color:var(--neon-cyan);font-size:0.8rem;">CONNECT →</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Deposit Modal -->
+  <div class="modal-backdrop" id="deposit-modal">
+    <div class="modal-container">
+      <button class="modal-close">&times;</button>
+      <div class="modal-title">📥 DEPOSIT RPS COINS</div>
+      <div class="modal-subtitle">Mint or transfer RPS Coins from your Web3 wallet into the game vault</div>
+
+      <form id="deposit-form">
+        <div class="form-group">
+          <label class="form-label">Deposit Amount (RPS)</label>
+          <input type="number" min="10" step="10" placeholder="e.g. 500" class="form-input" id="deposit-amount-input" required>
+        </div>
+        <button type="submit" class="btn btn-amber" style="width:100%;padding:1rem;">
+          CONFIRM DEPOSIT
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Withdraw Modal -->
+  <div class="modal-backdrop" id="withdraw-modal">
+    <div class="modal-container">
+      <button class="modal-close">&times;</button>
+      <div class="modal-title">📤 WITHDRAW RPS COINS</div>
+      <div class="modal-subtitle">Transfer coins back to your decentralized on-chain address</div>
+
+      <form id="withdraw-form">
+        <div class="form-group">
+          <label class="form-label">Recipient Address</label>
+          <input type="text" placeholder="0x... or Solana address" class="form-input" id="withdraw-addr-input" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Amount (RPS)</label>
+          <input type="number" min="10" step="10" placeholder="e.g. 250" class="form-input" id="withdraw-amount-input" required>
+        </div>
+        <button type="submit" class="btn btn-crimson" style="width:100%;padding:1rem;">
+          CONFIRM WITHDRAWAL
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Application Bootstrap -->
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
