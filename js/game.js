@@ -46,7 +46,6 @@ class GameController {
 
     } catch (err) {
       console.error('Matchmaking error:', err);
-      this.showMatchmakingError();
     }
   }
 
@@ -242,8 +241,7 @@ class GameController {
 
     const headlineEl = document.getElementById('result-headline');
     const expEl = document.getElementById('result-explanation');
-    const coinDeltaEl = document.getElementById('reward-coin-delta');
-    const proofEl = document.getElementById('result-proof-hash');
+    const rpsDeltaEl = document.getElementById('reward-rps-delta');
 
     if (headlineEl) {
       headlineEl.textContent = serverResult.result;
@@ -251,12 +249,11 @@ class GameController {
     }
 
     if (expEl) expEl.textContent = serverResult.explanation;
-    if (proofEl) proofEl.textContent = serverResult.proofHash;
 
-    if (coinDeltaEl) {
-      const delta = serverResult.coinsDelta;
-      coinDeltaEl.textContent = (delta >= 0 ? '+' : '') + delta + ' RPS';
-      coinDeltaEl.className = 'reward-item-val ' + (delta > 0 ? 'green' : (delta < 0 ? 'crimson' : 'amber'));
+    if (rpsDeltaEl) {
+      const delta = serverResult.rpsCoinsDelta;
+      rpsDeltaEl.textContent = (delta >= 0 ? '+' : '') + delta + ' RPS';
+      rpsDeltaEl.className = 'reward-item-val ' + (delta > 0 ? 'green' : (delta < 0 ? 'crimson' : 'amber'));
     }
 
     // Audio & Particles based on outcome
@@ -276,7 +273,7 @@ class GameController {
       this.opponent.name,
       serverResult.playerChoice,
       serverResult.opponentChoice,
-      serverResult.coinsDelta
+      serverResult.rpsCoinsDelta
     );
   }
 

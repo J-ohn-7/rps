@@ -1,17 +1,19 @@
 /**
  * RPS - UI Controller, Router, View Rendering & Event Handlers
+ * 4 Primary Views: Home, Play, Tournaments, Account
  */
 
 import { store } from './state.js';
 import { audio } from './audio.js';
 import { vfx } from './vfx.js';
-import { wallet } from './wallet.js';
 import { game } from './game.js';
 import { serverApi } from './mockServer.js';
 
 class UIController {
   constructor() {
     this.currentPage = 'home';
+    this.currentAccountTab = 'profile';
+    this.currentTournamentFilter = 'ALL';
     this.onlinePlayersInterval = null;
   }
 
@@ -19,9 +21,8 @@ class UIController {
     this.bindNavigation();
     this.bindHomeEvents();
     this.bindGameEvents();
-    this.bindWalletEvents();
-    this.bindSettingsEvents();
-    this.bindProfileEvents();
+    this.bindTournamentsEvents();
+    this.bindAccountEvents();
     this.bindKeyboardShortcuts();
     this.startOnlinePlayerSimulation();
 
@@ -38,7 +39,7 @@ class UIController {
 
   // --- ROUTER & NAVIGATION ---
 
-  navigateTo(pageId) {
+  navigateTo(pageId, subTab = null) {
     this.currentPage = pageId;
     audio.play('UI_CLICK');
 
@@ -62,15 +63,14 @@ class UIController {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    // Page-specific trigger
+    // Page-specific triggers
     if (pageId === 'play') {
       game.startMatchmaking();
-    } else if (pageId === 'leaderboard') {
-      this.renderLeaderboardPage();
-    } else if (pageId === 'profile') {
-      this.renderProfilePage();
-    } else if (pageId === 'wallet') {
-      this.renderWalletPage();
+    } else if (pageId === 'tournaments') {
+      this.renderTournamentsPage();
+    } else if (pageId === 'account') {
+      if (subTab) this.switchAccountTab(subTab);
+      this.renderAccountPage();
     } else if (pageId === 'home') {
       this.renderHomePage();
     }
@@ -80,8 +80,9 @@ class UIController {
     document.querySelectorAll('[data-navigate]').forEach(el => {
       el.addEventListener('click', (e) => {
         e.preventDefault();
-        const page = el.getAttribute('data-navigate');
-        this.navigateTo(page);
+        const target = el.getAttribute('data-navigate');
+        const [page, subTab] = target.split(':');
+        this.navigateTo(page, subTab);
       });
     });
 
@@ -89,46 +90,40 @@ class UIController {
     if (brandEl) {
       brandEl.addEventListener('click', () => this.navigateTo('home'));
     }
+
+    const hudAvatar = document.getElementById('hud-account-btn');
+    if (hudAvatar) {
+      hudAvatar.addEventListener('click', () => this.navigateTo('account'));
+    }
   }
 
   // --- HUD RENDERING ---
 
   renderHUD(state) {
-    // RPS Coin Chip
+    // RPS Coin Balance
     const coinEl = document.getElementById('hud-coin-amount');
     if (coinEl) {
       coinEl.textContent = state.player.rpsCoins.toLocaleString();
     }
 
-    // Wallet Status Button in Header
-    const walletBtn = document.getElementById('hud-wallet-btn');
-    if (walletBtn) {
-      if (state.wallet.connected) {
-        walletBtn.innerHTML = `
-          <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#00ff88;box-shadow:0 0 6px #00ff88;"></span>
-          ${wallet.formatAddress(state.wallet.address)}
-        `;
-        walletBtn.className = 'btn btn-ghost btn-sm';
-      } else {
-        walletBtn.innerHTML = `
-          <svg style="width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;" viewBox="0 0 24 24"><path d="M19 7h-1V6a3 3 0 0 0-3-3H5a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-8a3 3 0 0 0-3-3zm-1 9h-2a1 1 0 0 1 0-2h2v2z"/></svg>
-          CONNECT
-        `;
-        walletBtn.className = 'btn btn-primary btn-sm';
-      }
+    // Account Avatar
+    const avatarEl = document.getElementById('hud-account-avatar-char');
+    if (avatarEl) {
+      avatarEl.textContent = state.player.avatar || '👤';
     }
   }
 
   renderCurrentView(state) {
     if (this.currentPage === 'home') this.renderHomePage();
-    if (this.currentPage === 'profile') this.renderProfilePage();
-    if (this.currentPage === 'wallet') this.renderWalletPage();
+    if (this.currentPage === 'tournaments') this.renderTournamentsPage();
+    if (this.currentPage === 'account') this.renderAccountPage();
   }
 
   // --- HOME PAGE RENDERING & EVENTS ---
 
   renderHomePage() {
     const state = store.getState();
+    const p = state.player;
 
     // Online players
     const onlineEl = document.getElementById('home-online-count');
@@ -139,14 +134,81 @@ class UIController {
     // Home coin display
     const homeCoinEl = document.getElementById('home-coin-val');
     if (homeCoinEl) {
-      homeCoinEl.textContent = state.player.rpsCoins.toLocaleString();
+      homeCoinEl.textContent = p.rpsCoins.toLocaleString();
     }
+
+    // Player status bar
+    const homeRankEl = document.getElementById('home-player-rank');
+    if (homeRankEl) homeRankEl.textContent = p.rank;
+
+    const homeStreakEl = document.getElementById('home-player-streak');
+    if (homeStreakEl) homeStreakEl.textContent = `🔥 ${p.currentStreak} STREAK`;
+
+    // Featured Tournament Preview
+    this.renderHomeFeaturedTournament();
 
     // Top 3 Leaderboard Preview
     this.renderHomeLeaderboardPreview();
 
     // Recent Battles Feed
     this.renderRecentBattlesFeed('home-battles-list');
+  }
+
+  renderHomeFeaturedTournament() {
+    const container = document.getElementById('home-featured-tourn');
+    if (!container) return;
+
+    const state = store.getState();
+    const featured = state.tournaments.find(t => t.isFeatured) || state.tournaments[0];
+
+    if (!featured) return;
+
+    container.innerHTML = `
+      <div class="featured-tournament-card" style="margin-bottom: 2rem; width: 100%;">
+        <div style="display:flex; flex-direction:column; gap:0.75rem;">
+          <div style="font-size:1.5rem; font-weight:900; color:#fff;">${featured.name}</div>
+          <div style="color:var(--text-muted); font-size:0.9rem;">${featured.format} • ${featured.startTimeText}</div>
+          
+          <div class="tourn-meta-grid" style="max-width:500px; margin: 0.5rem 0;">
+            <div class="tourn-meta-item">
+              <span class="tourn-meta-label">PRIZE POOL</span>
+              <span class="tourn-meta-val prize">${featured.prizePool.toLocaleString()} RPS</span>
+            </div>
+            <div class="tourn-meta-item">
+              <span class="tourn-meta-label">ENTRY FEE</span>
+              <span class="tourn-meta-val">${featured.entryFee} RPS</span>
+            </div>
+            <div class="tourn-meta-item">
+              <span class="tourn-meta-label">PLAYERS</span>
+              <span class="tourn-meta-val">${featured.players}/${featured.maxPlayers}</span>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:1rem; align-items:center; margin-top:0.5rem; flex-wrap:wrap;">
+            <button class="btn btn-amber ${featured.registered ? 'btn-ghost' : ''}" id="home-join-featured-btn">
+              ${featured.registered ? '✓ REGISTERED' : `JOIN TOURNAMENT (${featured.entryFee} RPS)`}
+            </button>
+            <button class="btn btn-ghost" data-navigate="tournaments">
+              VIEW ALL TOURNAMENTS →
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const joinBtn = document.getElementById('home-join-featured-btn');
+    if (joinBtn && !featured.registered) {
+      joinBtn.addEventListener('click', async () => {
+        const res = await serverApi.joinTournament(featured.id);
+        if (res.success) {
+          audio.play('VICTORY');
+          vfx.spawnVictoryConfetti();
+          this.renderHomePage();
+        } else {
+          alert(res.error);
+        }
+      });
+    }
   }
 
   async renderHomeLeaderboardPreview() {
@@ -180,7 +242,7 @@ class UIController {
     if (!container) return;
 
     const state = store.getState();
-    const battles = state.recentBattles.slice(0, 5);
+    const battles = state.gameHistory.slice(0, 5);
 
     if (battles.length === 0) {
       container.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:1rem;">No recent matches recorded.</div>`;
@@ -219,7 +281,6 @@ class UIController {
   // --- GAME EVENTS & CHOICES ---
 
   bindGameEvents() {
-    // Choice cards click
     document.querySelectorAll('.choice-card').forEach(card => {
       card.addEventListener('click', () => {
         const choice = card.getAttribute('data-choice');
@@ -227,74 +288,101 @@ class UIController {
       });
     });
 
-    // Rematch button
     const rematchBtn = document.getElementById('rematch-btn');
     if (rematchBtn) {
       rematchBtn.addEventListener('click', () => game.rematch());
     }
 
-    // Back to home button
     const backHomeBtn = document.getElementById('back-home-btn');
     if (backHomeBtn) {
       backHomeBtn.addEventListener('click', () => this.navigateTo('home'));
     }
   }
 
-  // --- PROFILE PAGE ---
+  // --- TOURNAMENTS PAGE ---
 
-  renderProfilePage() {
-    const p = store.getState().player;
-    const totalMatches = p.wins + p.losses + p.draws;
-    const winRate = totalMatches > 0 ? Math.round((p.wins / totalMatches) * 100) : 0;
+  renderTournamentsPage() {
+    const state = store.getState();
+    const container = document.getElementById('tournaments-list-grid');
+    if (!container) return;
 
-    const usernameEl = document.getElementById('profile-username');
-    const avatarEl = document.getElementById('profile-avatar');
-    const winsEl = document.getElementById('profile-wins');
-    const lossesEl = document.getElementById('profile-losses');
-    const wrEl = document.getElementById('profile-winrate');
-    const streakEl = document.getElementById('profile-streak');
-    const bestStreakEl = document.getElementById('profile-best-streak');
-    const rankEl = document.getElementById('profile-rank');
+    let list = state.tournaments;
+    if (this.currentTournamentFilter !== 'ALL') {
+      list = list.filter(t => t.status === this.currentTournamentFilter);
+    }
 
-    if (usernameEl) usernameEl.textContent = p.username;
-    if (avatarEl) avatarEl.textContent = p.avatar;
-    if (winsEl) winsEl.textContent = p.wins;
-    if (lossesEl) lossesEl.textContent = p.losses;
-    if (wrEl) wrEl.textContent = `${winRate}%`;
-    if (streakEl) streakEl.textContent = p.currentStreak;
-    if (bestStreakEl) bestStreakEl.textContent = p.bestStreak;
-    if (rankEl) rankEl.textContent = p.rank;
+    container.innerHTML = list.map(t => {
+      const statusClass = t.status.toLowerCase();
+      return `
+        <div class="tournament-card">
+          <div>
+            <div class="tourn-header">
+              <div>
+                <div class="tourn-title">${t.name}</div>
+                <div class="tourn-format">${t.format}</div>
+              </div>
+              <span class="tourn-badge ${statusClass}">${t.status}</span>
+            </div>
 
-    this.renderRecentBattlesFeed('profile-matches-list');
-  }
+            <div class="tourn-meta-grid" style="margin: 1.25rem 0;">
+              <div class="tourn-meta-item">
+                <span class="tourn-meta-label">PRIZE POOL</span>
+                <span class="tourn-meta-val prize">${t.prizePool.toLocaleString()} RPS</span>
+              </div>
+              <div class="tourn-meta-item">
+                <span class="tourn-meta-label">ENTRY</span>
+                <span class="tourn-meta-val">${t.entryFee} RPS</span>
+              </div>
+              <div class="tourn-meta-item">
+                <span class="tourn-meta-label">PLAYERS</span>
+                <span class="tourn-meta-val">${t.players}/${t.maxPlayers}</span>
+              </div>
+            </div>
+            
+            <div style="font-size:0.8rem;color:var(--text-muted);font-family:var(--font-mono);">
+              ⏱ ${t.startTimeText}
+            </div>
+          </div>
 
-  bindProfileEvents() {
-    const editBtn = document.getElementById('edit-profile-btn');
-    if (editBtn) {
-      editBtn.addEventListener('click', () => {
-        const current = store.getState().player.username;
-        const newName = prompt('Enter your Cyber Arena Call-sign:', current);
-        if (newName && newName.trim()) {
-          store.updatePlayer({ username: newName.trim() });
-          audio.play('SELECTION');
+          <div>
+            ${t.status === 'COMPLETED' ? `
+              <button class="btn btn-ghost" style="width:100%;" disabled>TOURNAMENT ENDED</button>
+            ` : t.registered ? `
+              <button class="btn btn-ghost" style="width:100%;color:var(--neon-green);border-color:rgba(0,255,136,0.3);" disabled>✓ REGISTERED</button>
+            ` : `
+              <button class="btn btn-amber tourn-join-btn" data-tourn-id="${t.id}" style="width:100%;">
+                REGISTER (${t.entryFee} RPS)
+              </button>
+            `}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    // Bind Join buttons
+    container.querySelectorAll('.tourn-join-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-tourn-id');
+        const res = await serverApi.joinTournament(id);
+        if (res.success) {
+          audio.play('VICTORY');
+          vfx.spawnVictoryConfetti();
+          this.renderTournamentsPage();
+        } else {
+          alert(res.error);
         }
       });
-    }
+    });
+
+    // Render tournament leaderboard
+    this.renderTournamentLeaderboard();
   }
 
-  // --- LEADERBOARD PAGE ---
-
-  async renderLeaderboardPage() {
-    const tableBody = document.getElementById('leaderboard-rows');
+  async renderTournamentLeaderboard() {
+    const tableBody = document.getElementById('tournaments-leaderboard-rows');
     if (!tableBody) return;
 
-    tableBody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--neon-cyan);">Accessing Global Holographic Rankings...</td></tr>`;
-
     const list = await serverApi.fetchLeaderboard();
-    const p = store.getState().player;
-    const total = p.wins + p.losses + p.draws;
-    const playerWr = total > 0 ? Math.round((p.wins / total) * 100) : 0;
-
     tableBody.innerHTML = list.map((item) => {
       const isTop3 = item.rank <= 3;
       const rankBadges = { 1: '🥇 GOLD', 2: '🥈 SILVER', 3: '🥉 BRONZE' };
@@ -318,57 +406,124 @@ class UIController {
     }).join('');
   }
 
-  // --- WALLET PAGE ---
+  bindTournamentsEvents() {
+    document.querySelectorAll('.tourn-filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        audio.play('UI_CLICK');
+        document.querySelectorAll('.tourn-filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        this.currentTournamentFilter = btn.getAttribute('data-filter');
+        this.renderTournamentsPage();
+      });
+    });
+  }
 
-  renderWalletPage() {
-    const state = store.getState();
-    const w = state.wallet;
-    const p = state.player;
+  // --- ACCOUNT PAGE & SUB-TABS ---
 
-    const balanceEl = document.getElementById('wallet-coin-balance');
-    const usdValEl = document.getElementById('wallet-usd-val');
-    const addrEl = document.getElementById('wallet-address-display');
-    const netEl = document.getElementById('wallet-network-display');
-    const statusBtn = document.getElementById('wallet-page-action-btn');
+  switchAccountTab(tabName) {
+    this.currentAccountTab = tabName;
+    audio.play('UI_CLICK');
 
-    if (balanceEl) balanceEl.textContent = p.rpsCoins.toLocaleString();
-    if (usdValEl) usdValEl.textContent = `$${(p.rpsCoins * w.rpsPriceUsd).toFixed(2)} USD`;
-    
-    if (w.connected) {
-      if (addrEl) addrEl.textContent = w.address;
-      if (netEl) netEl.textContent = w.network;
-      if (statusBtn) {
-        statusBtn.textContent = 'DISCONNECT WALLET';
-        statusBtn.className = 'btn btn-crimson';
-        statusBtn.onclick = () => wallet.disconnect();
+    document.querySelectorAll('.account-tab-btn').forEach(btn => {
+      if (btn.getAttribute('data-account-tab') === tabName) {
+        btn.classList.add('active');
+      } else {
+        btn.classList.remove('active');
       }
-    } else {
-      if (addrEl) addrEl.textContent = 'Wallet Not Connected';
-      if (netEl) netEl.textContent = 'Disconnected';
-      if (statusBtn) {
-        statusBtn.textContent = 'CONNECT WEB3 WALLET';
-        statusBtn.className = 'btn btn-primary';
-        statusBtn.onclick = () => wallet.openConnectModal();
+    });
+
+    document.querySelectorAll('.account-section').forEach(sec => {
+      sec.classList.remove('active');
+    });
+
+    const targetSection = document.getElementById(`account-sec-${tabName}`);
+    if (targetSection) {
+      targetSection.classList.add('active');
+    }
+  }
+
+  renderAccountPage() {
+    const state = store.getState();
+    const p = state.player;
+    const totalMatches = p.wins + p.losses + p.draws;
+    const winRate = totalMatches > 0 ? Math.round((p.wins / totalMatches) * 100) : 0;
+
+    // Profile Section
+    const usernameEl = document.getElementById('account-username');
+    const avatarEl = document.getElementById('account-avatar');
+    const winsEl = document.getElementById('account-wins');
+    const lossesEl = document.getElementById('account-losses');
+    const drawsEl = document.getElementById('account-draws');
+    const wrEl = document.getElementById('account-winrate');
+    const streakEl = document.getElementById('account-streak');
+    const bestStreakEl = document.getElementById('account-best-streak');
+    const rankEl = document.getElementById('account-rank');
+
+    if (usernameEl) usernameEl.textContent = p.username;
+    if (avatarEl) avatarEl.textContent = p.avatar;
+    if (winsEl) winsEl.textContent = p.wins;
+    if (lossesEl) lossesEl.textContent = p.losses;
+    if (drawsEl) drawsEl.textContent = p.draws;
+    if (wrEl) wrEl.textContent = `${winRate}%`;
+    if (streakEl) streakEl.textContent = p.currentStreak;
+    if (bestStreakEl) bestStreakEl.textContent = p.bestStreak;
+    if (rankEl) rankEl.textContent = p.rank;
+
+    // Balances Section (Separate Currencies)
+    const coinBalEl = document.getElementById('account-rps-coins-val');
+    const cashBalEl = document.getElementById('account-cash-val');
+
+    if (coinBalEl) coinBalEl.textContent = `${p.rpsCoins.toLocaleString()} RPS`;
+    if (cashBalEl) cashBalEl.textContent = `$${p.cash.toFixed(2)}`;
+
+    // Game History
+    const gameHistoryList = document.getElementById('account-game-history-list');
+    if (gameHistoryList) {
+      if (state.gameHistory.length === 0) {
+        gameHistoryList.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:1rem;">No recent matches recorded.</div>`;
+      } else {
+        gameHistoryList.innerHTML = state.gameHistory.map(b => {
+          const isWinner = b.winner === p.username;
+          const isDraw = b.winner === 'DRAW';
+          const badgeClass = isDraw ? 'draw' : (isWinner ? 'win' : 'loss');
+          const badgeText = isDraw ? 'DRAW' : (isWinner ? 'VICTORY' : 'DEFEAT');
+
+          return `
+            <div class="battle-row">
+              <div class="battle-players">
+                <span class="player-tag">${b.player1}</span>
+                <span class="vs-badge">VS</span>
+                <span class="player-tag">${b.player2}</span>
+              </div>
+              <div class="battle-outcome">
+                <span class="outcome-badge ${badgeClass}">${badgeText}</span>
+                <span class="coin-amount" style="color:${b.rpsCoinsDelta >= 0 ? 'var(--neon-green)' : 'var(--neon-crimson)'};">
+                  ${b.rpsCoinsDelta >= 0 ? '+' : ''}${b.rpsCoinsDelta} RPS
+                </span>
+                <span class="battle-time">${b.time}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
       }
     }
 
-    // Render Transactions
-    const txContainer = document.getElementById('wallet-tx-list');
-    if (txContainer) {
-      if (w.transactions.length === 0) {
-        txContainer.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:1rem;">No transactions recorded.</div>`;
+    // Tournament History
+    const tourHistoryList = document.getElementById('account-tourn-history-list');
+    if (tourHistoryList) {
+      if (state.tournamentHistory.length === 0) {
+        tourHistoryList.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:1rem;">No tournaments entered yet.</div>`;
       } else {
-        txContainer.innerHTML = w.transactions.map(tx => `
+        tourHistoryList.innerHTML = state.tournamentHistory.map(th => `
           <div class="battle-row">
             <div class="battle-players">
-              <span class="player-tag">${tx.type}</span>
-              <span class="battle-time">${tx.time}</span>
+              <span class="player-tag">${th.tournamentName}</span>
+              <span class="battle-time">${th.date}</span>
             </div>
             <div class="battle-outcome">
-              <span class="coin-amount" style="color:${tx.amount > 0 ? 'var(--neon-green)' : 'var(--neon-crimson)'};">
-                ${tx.amount > 0 ? '+' : ''}${tx.amount} RPS
-              </span>
-              <span class="rank-badge-sm">${tx.hash}</span>
+              <span class="rank-badge-sm" style="color:var(--neon-amber);">${th.placement}</span>
+              ${th.winnings > 0 ? `<span class="coin-amount" style="color:var(--neon-green);">+${th.winnings} RPS</span>` : ''}
+              <span class="outcome-badge win">${th.status}</span>
             </div>
           </div>
         `).join('');
@@ -376,92 +531,37 @@ class UIController {
     }
   }
 
-  bindWalletEvents() {
-    // HUD Connect button
-    const hudWalletBtn = document.getElementById('hud-wallet-btn');
-    if (hudWalletBtn) {
-      hudWalletBtn.addEventListener('click', () => {
-        if (store.getState().wallet.connected) {
-          this.navigateTo('wallet');
-        } else {
-          wallet.openConnectModal();
-        }
-      });
-    }
-
-    // Modal close buttons
-    document.querySelectorAll('.modal-close, .modal-backdrop').forEach(el => {
-      el.addEventListener('click', (e) => {
-        if (e.target === el) {
-          document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('active'));
-        }
+  bindAccountEvents() {
+    // Tab switching
+    document.querySelectorAll('.account-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.getAttribute('data-account-tab');
+        this.switchAccountTab(tab);
       });
     });
 
-    // Wallet option clicks
-    document.querySelectorAll('.wallet-option').forEach(opt => {
-      opt.addEventListener('click', () => {
-        const provider = opt.getAttribute('data-provider');
-        wallet.connect(provider);
-      });
-    });
-
-    // Deposit Button
-    const depositBtn = document.getElementById('wallet-deposit-btn');
-    if (depositBtn) {
-      depositBtn.addEventListener('click', () => wallet.openDepositModal());
-    }
-
-    // Confirm Deposit Form
-    const depositForm = document.getElementById('deposit-form');
-    if (depositForm) {
-      depositForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const input = document.getElementById('deposit-amount-input');
-        if (input && input.value) {
-          await wallet.handleDeposit(input.value);
-          input.value = '';
+    // Edit Call-sign
+    const editBtn = document.getElementById('edit-callsign-btn');
+    if (editBtn) {
+      editBtn.addEventListener('click', () => {
+        const current = store.getState().player.username;
+        const newName = prompt('Enter your Competitive Call-sign:', current);
+        if (newName && newName.trim()) {
+          store.updatePlayer({ username: newName.trim() });
+          audio.play('SELECTION');
         }
       });
     }
 
-    // Withdraw Button
-    const withdrawBtn = document.getElementById('wallet-withdraw-btn');
-    if (withdrawBtn) {
-      withdrawBtn.addEventListener('click', () => wallet.openWithdrawModal());
-    }
-
-    // Confirm Withdraw Form
-    const withdrawForm = document.getElementById('withdraw-form');
-    if (withdrawForm) {
-      withdrawForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const amtInput = document.getElementById('withdraw-amount-input');
-        const addrInput = document.getElementById('withdraw-addr-input');
-        if (amtInput && amtInput.value) {
-          const res = await wallet.handleWithdraw(amtInput.value, addrInput ? addrInput.value : '0xMock');
-          if (res?.error) {
-            alert(res.error);
-          } else {
-            amtInput.value = '';
-          }
-        }
-      });
-    }
-  }
-
-  // --- SETTINGS EVENTS ---
-
-  bindSettingsEvents() {
+    // Settings Controls inside Account
     const s = store.getState().settings;
-
-    const soundToggle = document.getElementById('setting-sound-toggle');
-    const musicToggle = document.getElementById('setting-music-toggle');
-    const vfxToggle = document.getElementById('setting-vfx-toggle');
-    const shakeToggle = document.getElementById('setting-shake-toggle');
-    const glitchToggle = document.getElementById('setting-glitch-toggle');
-    const soundVol = document.getElementById('setting-sound-vol');
-    const musicVol = document.getElementById('setting-music-vol');
+    const soundToggle = document.getElementById('acc-sound-toggle');
+    const musicToggle = document.getElementById('acc-music-toggle');
+    const vfxToggle = document.getElementById('acc-vfx-toggle');
+    const shakeToggle = document.getElementById('acc-shake-toggle');
+    const glitchToggle = document.getElementById('acc-glitch-toggle');
+    const soundVol = document.getElementById('acc-sound-vol');
+    const musicVol = document.getElementById('acc-music-vol');
 
     if (soundToggle) {
       soundToggle.checked = s.soundEnabled;
@@ -516,11 +616,11 @@ class UIController {
       });
     }
 
-    // Reset Data / Logout
-    const resetBtn = document.getElementById('setting-reset-btn');
+    // Reset Demo Data
+    const resetBtn = document.getElementById('acc-reset-btn');
     if (resetBtn) {
       resetBtn.addEventListener('click', () => {
-        if (confirm('Are you sure you want to reset all game progress and wallet data?')) {
+        if (confirm('Reset all competitive game progress and restore demo state?')) {
           store.resetAll();
           audio.play('DEFEAT');
           this.navigateTo('home');
@@ -533,7 +633,6 @@ class UIController {
 
   bindKeyboardShortcuts() {
     window.addEventListener('keydown', (e) => {
-      // Don't intercept if typing in an input
       if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
 
       if (this.currentPage === 'play') {
