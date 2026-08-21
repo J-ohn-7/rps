@@ -24,6 +24,10 @@ class UIController {
     this.bindTournamentsEvents();
     this.bindAccountEvents();
     this.bindKeyboardShortcuts();
+<<<<<<< HEAD
+=======
+    this.startOnlinePlayerSimulation();
+>>>>>>> be0bdd1fa34c2f9ff8f28d32c4f4dfeaa88fcf2d
 
     // Subscribe to state changes
     store.subscribe((state) => {
@@ -124,6 +128,15 @@ class UIController {
     const state = store.getState();
     const p = state.player;
 
+<<<<<<< HEAD
+=======
+    // Online players
+    const onlineEl = document.getElementById('home-online-count');
+    if (onlineEl) {
+      onlineEl.textContent = state.onlinePlayersCount.toLocaleString();
+    }
+
+>>>>>>> be0bdd1fa34c2f9ff8f28d32c4f4dfeaa88fcf2d
     // Home coin display
     const homeCoinEl = document.getElementById('home-coin-val');
     if (homeCoinEl) {
@@ -417,7 +430,11 @@ class UIController {
     this.currentAccountTab = tabName;
     audio.play('UI_CLICK');
 
+<<<<<<< HEAD
     document.querySelectorAll('.account-tab-btn, .account-square-btn').forEach(btn => {
+=======
+    document.querySelectorAll('.account-tab-btn').forEach(btn => {
+>>>>>>> be0bdd1fa34c2f9ff8f28d32c4f4dfeaa88fcf2d
       if (btn.getAttribute('data-account-tab') === tabName) {
         btn.classList.add('active');
       } else {
@@ -525,8 +542,13 @@ class UIController {
   }
 
   bindAccountEvents() {
+<<<<<<< HEAD
     // Tab switching (Square Buttons & Sub-Tabs)
     document.querySelectorAll('[data-account-tab]').forEach(btn => {
+=======
+    // Tab switching
+    document.querySelectorAll('.account-tab-btn').forEach(btn => {
+>>>>>>> be0bdd1fa34c2f9ff8f28d32c4f4dfeaa88fcf2d
       btn.addEventListener('click', () => {
         const tab = btn.getAttribute('data-account-tab');
         this.switchAccountTab(tab);
@@ -551,6 +573,10 @@ class UIController {
     const soundToggle = document.getElementById('acc-sound-toggle');
     const musicToggle = document.getElementById('acc-music-toggle');
     const vfxToggle = document.getElementById('acc-vfx-toggle');
+<<<<<<< HEAD
+=======
+    const shakeToggle = document.getElementById('acc-shake-toggle');
+>>>>>>> be0bdd1fa34c2f9ff8f28d32c4f4dfeaa88fcf2d
     const glitchToggle = document.getElementById('acc-glitch-toggle');
     const soundVol = document.getElementById('acc-sound-vol');
     const musicVol = document.getElementById('acc-music-vol');
@@ -578,6 +604,16 @@ class UIController {
       });
     }
 
+<<<<<<< HEAD
+=======
+    if (shakeToggle) {
+      shakeToggle.checked = s.screenShakeEnabled;
+      shakeToggle.addEventListener('change', (e) => {
+        store.updateSettings({ screenShakeEnabled: e.target.checked });
+      });
+    }
+
+>>>>>>> be0bdd1fa34c2f9ff8f28d32c4f4dfeaa88fcf2d
     if (glitchToggle) {
       glitchToggle.checked = s.glitchEffectsEnabled;
       glitchToggle.addEventListener('change', (e) => {
@@ -636,6 +672,18 @@ class UIController {
       }
     });
   }
+<<<<<<< HEAD
+=======
+
+  // --- ONLINE PLAYERS FLUCTUATION SIMULATION ---
+
+  startOnlinePlayerSimulation() {
+    this.onlinePlayersInterval = setInterval(() => {
+      const delta = Math.floor(Math.random() * 7) - 3;
+      store.updateOnlineCount(delta);
+    }, 4000);
+  }
+>>>>>>> be0bdd1fa34c2f9ff8f28d32c4f4dfeaa88fcf2d
 }
 
 export const ui = new UIController();

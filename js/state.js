@@ -27,6 +27,10 @@ const DEFAULT_STATE = {
     musicEnabled: true,
     musicVolume: 0.5,
     vfxEnabled: true,
+<<<<<<< HEAD
+=======
+    screenShakeEnabled: true,
+>>>>>>> be0bdd1fa34c2f9ff8f28d32c4f4dfeaa88fcf2d
     glitchEffectsEnabled: true
   },
   gameHistory: [
@@ -244,6 +248,14 @@ class StateStore {
     this.notify();
   }
 
+<<<<<<< HEAD
+=======
+  updateOnlineCount(delta) {
+    this.state.onlinePlayersCount = Math.max(800, this.state.onlinePlayersCount + delta);
+    this.notify();
+  }
+
+>>>>>>> be0bdd1fa34c2f9ff8f28d32c4f4dfeaa88fcf2d
   resetAll() {
     this.state = JSON.parse(JSON.stringify(DEFAULT_STATE));
     this.notify();

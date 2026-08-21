@@ -37,6 +37,10 @@ class GameController {
 
       // Match Found Animation & Audio
       audio.play('MATCH_FOUND');
+<<<<<<< HEAD
+=======
+      vfx.shake('light');
+>>>>>>> be0bdd1fa34c2f9ff8f28d32c4f4dfeaa88fcf2d
       vfx.triggerGlitch('.match-status-title', 400);
 
       setTimeout(() => {
@@ -73,6 +77,10 @@ class GameController {
 
       if (this.timeLeft <= 3 && this.timeLeft > 0) {
         audio.play('COUNTDOWN_URGENT');
+<<<<<<< HEAD
+=======
+        vfx.shake('light');
+>>>>>>> be0bdd1fa34c2f9ff8f28d32c4f4dfeaa88fcf2d
       } else if (this.timeLeft > 0) {
         audio.play('COUNTDOWN_TICK');
       }
@@ -199,6 +207,10 @@ class GameController {
     setTimeout(() => {
       // 💥 CLASH IMPACT EVENT
       audio.play('CLASH_IMPACT');
+<<<<<<< HEAD
+=======
+      vfx.shake('heavy');
+>>>>>>> be0bdd1fa34c2f9ff8f28d32c4f4dfeaa88fcf2d
       vfx.flash('rgba(0, 240, 255, 0.4)', 150);
       
       const clashBox = clashStage.getBoundingClientRect();
