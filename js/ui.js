@@ -1,6 +1,7 @@
 /**
  * RPS - UI Controller, Router, Auth View Manager & Event Orchestrator
  * Connects DOM elements to Supabase Auth, StateStore, BattleEngine, Audio, and VFX engines.
+ * Supports public viewing of Home and Tournaments, prompting authentication on protected actions.
  */
 
 import { CONFIG } from './config.js';
@@ -36,33 +37,33 @@ class UIController {
       this.render(state);
     });
 
-    // Check initial auth state
-    const state = store.getState();
-    if (state.isAuthenticated) {
-      this.hideAuthScreen();
-      this.navigateTo('home');
-    } else {
-      this.showAuthScreen();
+    // Always ensure app is visible and start on Home page
+    this.hideAuthModal();
+    this.render(store.getState());
+    this.navigateTo('home');
+  }
+
+  // ==========================================================================
+  // AUTHENTICATION MODAL CONTROLLER
+  // ==========================================================================
+
+  showAuthModal(reason = null) {
+    const authContainer = document.getElementById('auth-container');
+    if (authContainer) {
+      authContainer.style.display = 'flex';
+      audio.play('UI_CLICK');
+    }
+    this.clearAuthAlert();
+    if (reason) {
+      this.showAuthAlert(reason, 'success');
     }
   }
 
-  // ==========================================================================
-  // AUTHENTICATION SCREEN CONTROLLER
-  // ==========================================================================
-
-  showAuthScreen() {
+  hideAuthModal() {
     const authContainer = document.getElementById('auth-container');
-    const appRoot = document.getElementById('app-root');
-    if (authContainer) authContainer.style.display = 'flex';
-    if (appRoot) appRoot.style.display = 'none';
-    this.clearAuthAlert();
-  }
-
-  hideAuthScreen() {
-    const authContainer = document.getElementById('auth-container');
-    const appRoot = document.getElementById('app-root');
-    if (authContainer) authContainer.style.display = 'none';
-    if (appRoot) appRoot.style.display = 'flex';
+    if (authContainer) {
+      authContainer.style.display = 'none';
+    }
     this.clearAuthAlert();
   }
 
@@ -82,6 +83,13 @@ class UIController {
   }
 
   bindAuthEvents() {
+    // Close modal button (✕)
+    const closeAuthBtn = document.getElementById('close-auth-modal-btn');
+    closeAuthBtn?.addEventListener('click', () => {
+      audio.play('UI_CLICK');
+      this.hideAuthModal();
+    });
+
     // Tab switching (Sign In vs Sign Up)
     const tabSignIn = document.getElementById('tab-auth-signin');
     const tabSignUp = document.getElementById('tab-auth-signup');
@@ -111,7 +119,7 @@ class UIController {
     switchToSignUp?.addEventListener('click', () => selectTab('signup'));
     switchToSignIn?.addEventListener('click', () => selectTab('signin'));
 
-    // Avatar selector for Sign Up
+    // Avatar selector for Sign Up (5 Choices)
     const avatarItems = document.querySelectorAll('.auth-avatar-item');
     avatarItems.forEach(item => {
       item.addEventListener('click', () => {
@@ -143,7 +151,8 @@ class UIController {
         vfx.spawnVictoryConfetti();
 
         await store.init();
-        this.hideAuthScreen();
+        this.hideAuthModal();
+        this.render(store.getState());
         this.navigateTo('home');
 
       } catch (err) {
@@ -184,11 +193,12 @@ class UIController {
 
         audio.play('VICTORY');
 
-        // Check if session was returned or email confirmation sent
+        // If session returned immediately:
         if (data.session) {
           vfx.spawnVictoryConfetti();
           await store.init();
-          this.hideAuthScreen();
+          this.hideAuthModal();
+          this.render(store.getState());
           this.navigateTo('home');
         } else {
           this.showAuthAlert(
@@ -267,7 +277,8 @@ class UIController {
         const resetModal = document.getElementById('reset-password-modal');
         if (resetModal) resetModal.classList.remove('active');
         await store.init();
-        this.hideAuthScreen();
+        this.hideAuthModal();
+        this.render(store.getState());
         this.navigateTo('home');
       } catch (err) {
         this.showAuthAlert(err.message || 'Failed to update password.', 'error', 'reset-alert-box');
@@ -288,7 +299,8 @@ class UIController {
         audio.play('DEFEAT');
         await store.logout();
         this.closeAccountDrawer();
-        this.showAuthScreen();
+        this.render(store.getState());
+        this.navigateTo('home');
       }
     };
 
@@ -317,8 +329,10 @@ class UIController {
   }
 
   navigateTo(pageName) {
-    if (!store.getState().isAuthenticated) {
-      this.showAuthScreen();
+    // Protected pages: Play & Account require login
+    if ((pageName === 'play' || pageName === 'account') && !store.getState().isAuthenticated) {
+      audio.play('UI_CLICK');
+      this.showAuthModal('Sign in or create a call-sign to duel in the arena and access account features!');
       return;
     }
 
@@ -364,21 +378,29 @@ class UIController {
   // ==========================================================================
 
   render(state) {
-    if (!state.isAuthenticated) {
-      this.showAuthScreen();
-      return;
-    }
-
+    const isAuth = state.isAuthenticated;
     const p = state.player;
 
-    // 1. Header Elements
+    // 1. Header Elements & Auth Buttons
     const hudCoin = document.getElementById('hud-coin-amount');
     const hudAvatar = document.getElementById('hud-account-avatar-char');
     const hudRank = document.getElementById('hud-rank-badge');
+    const hudLoginBtn = document.getElementById('hud-login-btn');
+    const hudLogoutBtn = document.getElementById('hud-logout-btn');
 
-    if (hudCoin) hudCoin.textContent = p.rpsCoins.toLocaleString();
-    if (hudAvatar) hudAvatar.textContent = p.avatar;
-    if (hudRank) hudRank.textContent = p.rankTier;
+    if (hudLoginBtn && hudLogoutBtn) {
+      if (isAuth) {
+        hudLoginBtn.style.display = 'none';
+        hudLogoutBtn.style.display = 'inline-flex';
+      } else {
+        hudLoginBtn.style.display = 'inline-flex';
+        hudLogoutBtn.style.display = 'none';
+      }
+    }
+
+    if (hudCoin) hudCoin.textContent = isAuth ? p.rpsCoins.toLocaleString() : '1,250';
+    if (hudAvatar) hudAvatar.textContent = isAuth ? p.avatar : '⚡';
+    if (hudRank) hudRank.textContent = isAuth ? p.rankTier : 'Guest';
 
     // 2. Home Page Hero Elements
     const homeAvatar = document.getElementById('home-status-avatar');
@@ -392,28 +414,29 @@ class UIController {
     const homeStatWins = document.getElementById('home-stat-wins');
     const homeStatCoins = document.getElementById('home-stat-coins');
 
-    if (homeAvatar) homeAvatar.textContent = p.avatar;
-    if (homeName) homeName.textContent = p.username;
-    if (homeRank) homeRank.textContent = p.rankTier;
-    if (homeStreak) homeStreak.textContent = `🔥 ${p.currentStreak} WIN STREAK`;
-    if (homeElo) homeElo.textContent = `${p.eloRating} ELO`;
-    if (homeStatCoins) homeStatCoins.textContent = p.rpsCoins.toLocaleString();
+    if (homeAvatar) homeAvatar.textContent = isAuth ? p.avatar : '⚡';
+    if (homeName) homeName.textContent = isAuth ? p.username : 'CyberDuelist (Guest)';
+    if (homeRank) homeRank.textContent = isAuth ? p.rankTier : 'Unranked';
+    if (homeStreak) homeStreak.textContent = isAuth ? `🔥 ${p.currentStreak} WIN STREAK` : '🔥 PUBLIC ARENA';
+    if (homeElo) homeElo.textContent = isAuth ? `${p.eloRating} ELO` : '1450 ELO';
+    if (homeStatCoins) homeStatCoins.textContent = isAuth ? p.rpsCoins.toLocaleString() : '1,250';
 
-    const totalMatches = p.wins + p.losses + p.draws;
+    const totalMatches = isAuth ? (p.wins + p.losses + p.draws) : 0;
     const wr = totalMatches > 0 ? Math.round((p.wins / totalMatches) * 100) : 0;
-    if (homeStatWR) homeStatWR.textContent = `${wr}%`;
-    if (homeStatWins) homeStatWins.textContent = `${p.wins}W / ${p.losses}L`;
+    if (homeStatWR) homeStatWR.textContent = isAuth ? `${wr}%` : '0%';
+    if (homeStatWins) homeStatWins.textContent = isAuth ? `${p.wins}W / ${p.losses}L` : '0W / 0L';
 
     // ELO Tier Progression Calculation
-    const currentRank = CONFIG.RANKS.slice().reverse().find(r => p.eloRating >= r.minElo) || CONFIG.RANKS[0];
+    const currentElo = isAuth ? p.eloRating : 1450;
+    const currentRank = CONFIG.RANKS.slice().reverse().find(r => currentElo >= r.minElo) || CONFIG.RANKS[0];
     const nextRankIdx = CONFIG.RANKS.findIndex(r => r.name === currentRank.name) + 1;
     const nextRank = CONFIG.RANKS[nextRankIdx];
 
     if (nextRank && homeEloNext && homeEloBar) {
       const range = nextRank.minElo - currentRank.minElo;
-      const progress = p.eloRating - currentRank.minElo;
+      const progress = currentElo - currentRank.minElo;
       const pct = Math.min(100, Math.max(5, Math.round((progress / range) * 100)));
-      homeEloNext.textContent = `${nextRank.minElo - p.eloRating} ELO to ${nextRank.name}`;
+      homeEloNext.textContent = `${nextRank.minElo - currentElo} ELO to ${nextRank.name}`;
       homeEloBar.style.width = `${pct}%`;
     } else if (homeEloNext && homeEloBar) {
       homeEloNext.textContent = 'MAX TIER REACHED';
@@ -426,11 +449,11 @@ class UIController {
 
     if (this.currentPage === 'tournaments') {
       this.renderTournamentsPage();
-    } else if (this.currentPage === 'account') {
+    } else if (this.currentPage === 'account' && isAuth) {
       this.renderAccountPage();
     }
 
-    if (this.activeDrawer) {
+    if (this.activeDrawer && isAuth) {
       this.renderDrawerContent(this.activeDrawer, state);
     }
   }
@@ -448,6 +471,12 @@ class UIController {
     if (!featured) {
       container.innerHTML = '';
       return;
+    }
+
+    const isAuth = state.isAuthenticated;
+    let btnText = `REGISTER (${featured.entryFee} RPS)`;
+    if (isAuth && featured.registered) {
+      btnText = '⚔️ VIEW BRACKET';
     }
 
     container.innerHTML = `
@@ -474,7 +503,7 @@ class UIController {
             <span class="meta-pill">Starts: <strong>${featured.startTimeText}</strong></span>
           </div>
           <button class="btn btn-amber btn-sm" id="featured-tourn-action-btn">
-            ${featured.registered ? '⚔️ VIEW BRACKET' : `REGISTER (${featured.entryFee} RPS)`}
+            ${btnText}
           </button>
         </div>
       </div>
@@ -483,6 +512,11 @@ class UIController {
     const btn = document.getElementById('featured-tourn-action-btn');
     if (btn) {
       btn.addEventListener('click', async () => {
+        if (!store.getState().isAuthenticated) {
+          this.showAuthModal('Sign in or register your call-sign to join tournament events!');
+          return;
+        }
+
         if (featured.registered) {
           this.openTournamentBracketModal(featured.id);
         } else {
@@ -511,7 +545,7 @@ class UIController {
       container.innerHTML = `
         <div style="text-align:center;color:var(--text-muted);padding:2rem 1rem;font-family:var(--font-display);">
           <div style="font-size:1.1rem;font-weight:900;color:#fff;letter-spacing:0.08em;margin-bottom:0.35rem;">NO MATCHES YET</div>
-          <div style="font-size:0.85rem;color:var(--text-muted);font-family:var(--font-mono);">Play your first RPS duel.</div>
+          <div style="font-size:0.85rem;color:var(--text-muted);font-family:var(--font-mono);">Play your first RPS duel in the arena.</div>
         </div>
       `;
       return;
@@ -552,8 +586,50 @@ class UIController {
   bindHomeEvents() {
     const playBtn = document.getElementById('home-play-btn');
     if (playBtn) {
-      playBtn.addEventListener('click', () => this.navigateTo('play'));
+      playBtn.addEventListener('click', () => {
+        if (!store.getState().isAuthenticated) {
+          this.showAuthModal('Sign in or register your call-sign to enter the RPS arena!');
+        } else {
+          this.navigateTo('play');
+        }
+      });
     }
+
+    const allHistoryBtn = document.getElementById('home-all-history-btn');
+    if (allHistoryBtn) {
+      allHistoryBtn.addEventListener('click', () => {
+        if (!store.getState().isAuthenticated) {
+          this.showAuthModal('Sign in to view your complete combat history.');
+        } else {
+          this.navigateTo('account');
+          setTimeout(() => this.openAccountDrawer('history'), 100);
+        }
+      });
+    }
+
+    const hudLoginBtn = document.getElementById('hud-login-btn');
+    hudLoginBtn?.addEventListener('click', () => {
+      this.showAuthModal();
+    });
+
+    const hudAccountBtn = document.getElementById('hud-account-btn');
+    hudAccountBtn?.addEventListener('click', () => {
+      if (!store.getState().isAuthenticated) {
+        this.showAuthModal('Sign in to view your account profile and stats.');
+      } else {
+        this.navigateTo('account');
+      }
+    });
+
+    const hudCoinChip = document.getElementById('hud-coin-chip');
+    hudCoinChip?.addEventListener('click', () => {
+      if (!store.getState().isAuthenticated) {
+        this.showAuthModal('Sign in to view your coin balance and claim daily rewards.');
+      } else {
+        this.navigateTo('account');
+        setTimeout(() => this.openAccountDrawer('coins'), 100);
+      }
+    });
   }
 
   // ==========================================================================
@@ -563,12 +639,24 @@ class UIController {
   bindPlayModeEvents() {
     const freePlayBtn = document.getElementById('mode-card-free');
     if (freePlayBtn) {
-      freePlayBtn.addEventListener('click', () => game.startFreePlay());
+      freePlayBtn.addEventListener('click', () => {
+        if (!store.getState().isAuthenticated) {
+          this.showAuthModal('Sign in to play Free Play.');
+        } else {
+          game.startFreePlay();
+        }
+      });
     }
 
     const coinMatchBtn = document.getElementById('mode-card-coins');
     if (coinMatchBtn) {
-      coinMatchBtn.addEventListener('click', () => game.startCoinMatch());
+      coinMatchBtn.addEventListener('click', () => {
+        if (!store.getState().isAuthenticated) {
+          this.showAuthModal('Sign in to play Coin Duels.');
+        } else {
+          game.startCoinMatch();
+        }
+      });
     }
 
     const tournModeBtn = document.getElementById('mode-card-tournament');
@@ -689,6 +777,11 @@ class UIController {
     // Bind Join buttons
     container.querySelectorAll('.tourn-join-btn').forEach(btn => {
       btn.addEventListener('click', async () => {
+        if (!store.getState().isAuthenticated) {
+          this.showAuthModal('Sign in or register your call-sign to join tournaments!');
+          return;
+        }
+
         const id = btn.getAttribute('data-tourn-id');
         const res = await store.registerForTournament(id);
         if (res.success) {
@@ -726,7 +819,7 @@ class UIController {
         const isTop3 = item.rank <= 3;
         const rankBadges = { 1: '🥇 1ST', 2: '🥈 2ND', 3: '🥉 3RD' };
         const rankDisplay = isTop3 ? `<span class="rank-podium-badge rank-${item.rank}">${rankBadges[item.rank]}</span>` : `#${item.rank}`;
-        const isPlayer = item.id === p._dbId || item.username === p.username;
+        const isPlayer = store.getState().isAuthenticated && (item.id === p._dbId || item.username === p.username);
 
         return `
           <tr class="${isTop3 ? 'top-tier-row' : ''} ${isPlayer ? 'highlight-player-row' : ''}">
@@ -937,6 +1030,10 @@ class UIController {
   bindAccountEvents() {
     document.querySelectorAll('[data-account-drawer]').forEach(card => {
       card.addEventListener('click', () => {
+        if (!store.getState().isAuthenticated) {
+          this.showAuthModal('Sign in to access your account settings and stats.');
+          return;
+        }
         const drawerId = card.getAttribute('data-account-drawer');
         this.openAccountDrawer(drawerId);
       });
@@ -950,6 +1047,11 @@ class UIController {
   }
 
   openAccountDrawer(drawerId) {
+    if (!store.getState().isAuthenticated) {
+      this.showAuthModal();
+      return;
+    }
+
     this.activeDrawer = drawerId;
     audio.play('UI_CLICK');
 
@@ -1254,7 +1356,7 @@ class UIController {
 
   startDailyBonusTimer() {
     this.dailyBonusTimerInterval = setInterval(() => {
-      if (this.activeDrawer === 'coins') {
+      if (this.activeDrawer === 'coins' && store.getState().isAuthenticated) {
         const timerText = document.getElementById('daily-bonus-timer-text');
         if (timerText && !store.isDailyBonusReady()) {
           timerText.textContent = `Next bonus available in ${store.getDailyBonusTimeRemaining()}`;
@@ -1269,7 +1371,7 @@ class UIController {
     window.addEventListener('keydown', (e) => {
       if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
 
-      if (this.currentPage === 'play') {
+      if (this.currentPage === 'play' && store.getState().isAuthenticated) {
         if (e.key === '1' || e.key.toLowerCase() === 'r') {
           game.selectChoice('rock');
         } else if (e.key === '2' || e.key.toLowerCase() === 'p') {

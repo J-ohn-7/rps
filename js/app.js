@@ -29,10 +29,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (event === 'SIGNED_IN' && session?.user) {
       await store.init();
-      ui.hideAuthScreen();
+      ui.hideAuthModal();
+      ui.render(store.getState());
       ui.navigateTo('home');
     } else if (event === 'SIGNED_OUT') {
-      ui.showAuthScreen();
+      ui.hideAuthModal();
+      ui.render(store.getState());
+      ui.navigateTo('home');
     } else if (event === 'PASSWORD_RECOVERY') {
       const resetModal = document.getElementById('reset-password-modal');
       if (resetModal) resetModal.classList.add('active');

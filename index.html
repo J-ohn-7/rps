@@ -23,10 +23,13 @@
   <div id="flash-overlay"></div>
 
   <!-- ========================================================================
-       AUTHENTICATION SCREEN (SUPABASE AUTH ENTRY POINT)
+       AUTHENTICATION MODAL / SCREEN (SUPABASE AUTH)
        ======================================================================== -->
   <div id="auth-container" class="auth-screen-wrapper" style="display:none;">
     <div class="auth-card">
+      <!-- Close Button to return to public browsing -->
+      <button type="button" class="auth-card-close-btn" id="close-auth-modal-btn" aria-label="Close modal">✕</button>
+
       <div class="auth-header">
         <div class="auth-logo">
           <svg viewBox="0 0 24 24">
@@ -83,14 +86,13 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label">Select Cyber Avatar</label>
+          <label class="form-label">Select Cyber Avatar (5 Choices)</label>
           <div class="auth-avatar-selector-grid" id="auth-avatar-selector">
-            <div class="auth-avatar-item selected" data-avatar="⚡">⚡</div>
-            <div class="auth-avatar-item" data-avatar="🤖">🤖</div>
-            <div class="auth-avatar-item" data-avatar="🐉">🐉</div>
-            <div class="auth-avatar-item" data-avatar="🥷">🥷</div>
-            <div class="auth-avatar-item" data-avatar="👾">👾</div>
-            <div class="auth-avatar-item" data-avatar="🐺">🐺</div>
+            <div class="auth-avatar-item selected" data-avatar="⚡" title="Volt Raider">⚡</div>
+            <div class="auth-avatar-item" data-avatar="🤖" title="Cyber Android">🤖</div>
+            <div class="auth-avatar-item" data-avatar="🐉" title="Cyber Beast">🐉</div>
+            <div class="auth-avatar-item" data-avatar="🥷" title="Cyber Assassin">🥷</div>
+            <div class="auth-avatar-item" data-avatar="👾" title="Pixel Ghost">👾</div>
           </div>
         </div>
 
@@ -160,7 +162,7 @@
   </div>
 
   <!-- ========================================================================
-       AUTHENTICATED APPLICATION SHELL
+       APPLICATION SHELL
        ======================================================================== -->
   <div id="app-root">
 
@@ -186,6 +188,11 @@
 
       <!-- Right HUD Actions -->
       <div class="hud-actions">
+        <!-- Sign In Button for Unauthenticated Guests -->
+        <button class="btn btn-primary btn-sm" id="hud-login-btn" style="display:none;">
+          🔑 SIGN IN
+        </button>
+
         <!-- Coin Balance Pill -->
         <div class="coin-chip" id="hud-coin-chip" title="Open Balances & Daily Bonus">
           <div class="coin-icon">🪙</div>
@@ -230,7 +237,7 @@
     <main class="app-main">
 
       <!-- ====================================================================
-           PAGE 1: HOME (DASHBOARD)
+           PAGE 1: HOME (PUBLIC / DASHBOARD)
            ==================================================================== -->
       <section class="page-view active" id="page-home">
         <div style="display:flex;flex-direction:column;align-items:center;width:100%;gap:1.5rem;">
@@ -295,7 +302,7 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
                 <span>RECENT DUELS</span>
               </div>
-              <button class="btn btn-ghost btn-sm" data-navigate="account" onclick="setTimeout(()=>ui.openAccountDrawer('history'),100)">ALL HISTORY</button>
+              <button class="btn btn-ghost btn-sm" id="home-all-history-btn">ALL HISTORY</button>
             </div>
             <div class="battles-list" id="home-recent-battles-list">
               <!-- Rendered by UI Controller -->
