@@ -34,7 +34,7 @@
     <header class="hud-header">
       
       <!-- Left: Logo & Brand -->
-      <div class="brand-container">
+      <div class="brand-container" data-navigate="home">
         <div class="brand-logo">
           <svg viewBox="0 0 24 24">
             <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
@@ -77,61 +77,52 @@
            PAGE 1: HOME
            ------------------------------------------------------------------ -->
       <section id="page-home" class="page-view active">
-        <div style="display:flex;flex-direction:column;align-items:center;text-align:center;margin: 1.5rem 0 2.5rem;">
+        <div style="display:flex;flex-direction:column;align-items:center;text-align:center;margin: 1rem 0 2rem;width:100%;">
           
-<<<<<<< HEAD
           <!-- Tagline -->
-          <div style="display:flex;align-items:center;justify-content:center;margin-bottom:1.5rem;">
-=======
-          <!-- Live Indicator & Tagline -->
-          <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1.5rem;flex-wrap:wrap;justify-content:center;">
-            <div class="live-indicator">
-              <span class="pulse-dot"></span>
-              <span id="home-online-count">1,420</span> PLAYERS ONLINE
-            </div>
->>>>>>> be0bdd1fa34c2f9ff8f28d32c4f4dfeaa88fcf2d
+          <div style="display:flex;align-items:center;justify-content:center;margin-bottom:1rem;">
             <div class="tagline">CHOOSE. FIGHT. WIN.</div>
           </div>
 
           <!-- Hero Headline -->
-          <h1 style="font-size:clamp(2.5rem, 6vw, 4.5rem);font-weight:900;line-height:1.1;letter-spacing:0.12em;margin-bottom:1rem;" class="glitch-text" data-text="ONLINE RPS ARENA">
+          <h1 style="font-size:clamp(2.2rem, 6vw, 4.2rem);font-weight:900;line-height:1.1;letter-spacing:0.1em;margin-bottom:0.75rem;" class="glitch-text" data-text="ONLINE RPS ARENA">
             ONLINE RPS ARENA
           </h1>
-          <p style="color:var(--text-muted);max-width:580px;font-size:1.1rem;margin-bottom:2.2rem;">
+          <p style="color:var(--text-muted);max-width:540px;font-size:clamp(0.95rem, 2.5vw, 1.1rem);margin-bottom:1.75rem;padding:0 0.5rem;">
             Real-time competitive Rock Paper Scissors duels and tournaments. Lock in your choice, outsmart opponents, and climb the rankings.
           </p>
 
           <!-- Big Cinematic PLAY Button -->
-          <button class="btn btn-cinematic-play" id="home-play-btn" style="margin-bottom:2.5rem;">
+          <button class="btn btn-cinematic-play" id="home-play-btn" style="margin-bottom:2rem;">
             ⚔️ PLAY RPS
           </button>
 
           <!-- Player Quick Status Bar -->
-          <div style="display:flex;gap:1.5rem;background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:12px;padding:0.75rem 1.75rem;align-items:center;margin-bottom:2rem;flex-wrap:wrap;justify-content:center;">
-            <div style="display:flex;flex-direction:column;align-items:center;">
-              <span style="font-size:0.7rem;color:var(--text-muted);font-family:var(--font-display);">COINS</span>
-              <span style="font-family:var(--font-mono);font-weight:800;color:var(--neon-amber);" id="home-coin-val">1,250</span>
+          <div style="display:flex;gap:1.25rem;background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:12px;padding:0.65rem 1.5rem;align-items:center;margin-bottom:1.5rem;flex-wrap:wrap;justify-content:center;box-shadow:0 4px 20px rgba(0,0,0,0.3);">
+            <div style="display:flex;flex-direction:column;align-items:center;min-width:70px;">
+              <span style="font-size:0.65rem;color:var(--text-muted);font-family:var(--font-display);font-weight:700;">COINS</span>
+              <span style="font-family:var(--font-mono);font-weight:800;color:var(--neon-amber);font-size:0.95rem;" id="home-coin-val">1,250</span>
             </div>
-            <div style="width:1px;height:24px;background:var(--border-subtle);"></div>
-            <div style="display:flex;flex-direction:column;align-items:center;">
-              <span style="font-size:0.7rem;color:var(--text-muted);font-family:var(--font-display);">RANK</span>
-              <span style="font-family:var(--font-mono);font-weight:800;color:var(--neon-cyan);" id="home-player-rank">Platinum II</span>
+            <div style="width:1px;height:20px;background:var(--border-subtle);"></div>
+            <div style="display:flex;flex-direction:column;align-items:center;min-width:80px;">
+              <span style="font-size:0.65rem;color:var(--text-muted);font-family:var(--font-display);font-weight:700;">RANK</span>
+              <span style="font-family:var(--font-mono);font-weight:800;color:var(--neon-cyan);font-size:0.95rem;" id="home-player-rank">Platinum II</span>
             </div>
-            <div style="width:1px;height:24px;background:var(--border-subtle);"></div>
-            <div style="display:flex;flex-direction:column;align-items:center;">
-              <span style="font-size:0.7rem;color:var(--text-muted);font-family:var(--font-display);">STREAK</span>
-              <span style="font-family:var(--font-mono);font-weight:800;color:var(--neon-amber);" id="home-player-streak">🔥 3 STREAK</span>
+            <div style="width:1px;height:20px;background:var(--border-subtle);"></div>
+            <div style="display:flex;flex-direction:column;align-items:center;min-width:80px;">
+              <span style="font-size:0.65rem;color:var(--text-muted);font-family:var(--font-display);font-weight:700;">STREAK</span>
+              <span style="font-family:var(--font-mono);font-weight:800;color:var(--neon-amber);font-size:0.95rem;" id="home-player-streak">🔥 3 STREAK</span>
             </div>
           </div>
         </div>
 
         <!-- Featured Tournament Banner -->
-        <div id="home-featured-tourn">
+        <div id="home-featured-tourn" style="margin-bottom:1.5rem;width:100%;">
           <!-- Rendered dynamically -->
         </div>
 
         <!-- 2-Column Home Grid: Leaderboard Preview & Recent Battles -->
-        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(320px, 1fr));gap:1.5rem;width:100%;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:1.25rem;width:100%;">
           
           <!-- Top Champions Card -->
           <div class="cyber-card">
@@ -233,7 +224,7 @@
             <!-- Choice Selection Grid -->
             <div class="choice-selection-area" id="choice-selection-area">
               <div class="choice-prompt">
-                <span>SELECT YOUR WEAPON</span>
+                <span>SELECT YOUR MOVE</span>
               </div>
 
               <div class="choices-grid">
@@ -244,7 +235,7 @@
                     <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
                   </div>
                   <span class="choice-label">ROCK</span>
-                  <span class="choice-shortcut">[KEY 1 / R]</span>
+                  <span class="choice-shortcut">[1 / R]</span>
                 </div>
 
                 <!-- PAPER CARD -->
@@ -253,7 +244,7 @@
                     <svg viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
                   </div>
                   <span class="choice-label">PAPER</span>
-                  <span class="choice-shortcut">[KEY 2 / P]</span>
+                  <span class="choice-shortcut">[2 / P]</span>
                 </div>
 
                 <!-- SCISSORS CARD -->
@@ -262,30 +253,30 @@
                     <svg viewBox="0 0 24 24"><path d="M9.64 7.64c.23-.5.36-1.05.36-1.64 0-2.21-1.79-4-4-4S2 3.79 2 6s1.79 4 4 4c.59 0 1.14-.13 1.64-.36L10 12l-2.36 2.36C7.14 14.13 6.59 14 6 14c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4c0-.59-.13-1.14-.36-1.64L12 14l7 7h3v-1L9.64 7.64zM6 8c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm0 12c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm6-7.5c-.28 0-.5-.22-.5-.5s.22-.5.5-.5.5.22.5.5-.22.5-.5.5zM19 3l-6 6 2 2 7-7V3h-3z"/></svg>
                   </div>
                   <span class="choice-label">SCISSORS</span>
-                  <span class="choice-shortcut">[KEY 3 / S]</span>
+                  <span class="choice-shortcut">[3 / S]</span>
                 </div>
 
               </div>
 
-              <!-- Waiting Status Banner -->
+              <!-- Waiting for Opponent Banner -->
               <div class="waiting-opponent-banner" id="waiting-opponent-banner">
                 <span class="pulse-dot"></span>
-                <span>CHOICE LOCKED! WAITING FOR OPPONENT...</span>
+                <span>MOVE LOCKED! WAITING FOR OPPONENT...</span>
               </div>
             </div>
 
-            <!-- Clash Stage Area -->
+            <!-- Clash Battle Stage -->
             <div class="battle-clash-stage" id="battle-clash-stage">
               
               <!-- Player Clash Fighter -->
-              <div class="clash-fighter" id="clash-fighter-player">
+              <div class="clash-fighter player" id="clash-fighter-player">
                 <div class="clash-avatar-halo" id="player-clash-icon"></div>
                 <span class="clash-fighter-label">YOU</span>
               </div>
 
-              <!-- VS Center Collision Nexus -->
+              <!-- Center Collision Nexus -->
               <div class="clash-center-nexus">
-                <span class="clash-vs-text glitch-text" data-text="CLASH!">VS</span>
+                <span class="clash-vs-text">VS</span>
               </div>
 
               <!-- Opponent Clash Fighter -->
@@ -333,13 +324,13 @@
            PAGE 3: TOURNAMENTS
            ------------------------------------------------------------------ -->
       <section id="page-tournaments" class="page-view">
-        <div style="display:flex;flex-direction:column;gap:2rem;width:100%;">
+        <div style="display:flex;flex-direction:column;gap:1.5rem;width:100%;">
           
           <!-- Tournaments Header & Filters -->
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;">
             <div>
-              <h2 style="font-size:2rem;margin-bottom:0.25rem;">TOURNAMENTS HUB</h2>
-              <p style="color:var(--text-muted);">Compete in bracket knockouts for massive RPS Coin prize pools</p>
+              <h2 style="font-size:clamp(1.5rem, 4vw, 2rem);margin-bottom:0.25rem;">TOURNAMENTS HUB</h2>
+              <p style="color:var(--text-muted);font-size:0.9rem;">Compete in bracket knockouts for massive RPS Coin prize pools</p>
             </div>
             
             <!-- Filter Tab Bar -->
@@ -357,7 +348,7 @@
           </div>
 
           <!-- Competitive Rankings / Leaderboard Section -->
-          <div class="cyber-card" style="margin-top: 1rem;">
+          <div class="cyber-card" style="margin-top: 0.5rem;">
             <div class="cyber-card-header">
               <div class="card-title">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.45 1-1 1H7c-.55 0-1-.45-1-1v-2.34"/><path d="M18 17v-2.34"/><path d="M14 17h-4"/><path d="M12 2v20"/></svg>
@@ -366,16 +357,16 @@
               <span class="live-indicator"><span class="pulse-dot"></span>GLOBAL LADDER</span>
             </div>
             
-            <div style="overflow-x:auto;">
-              <table style="width:100%;border-collapse:collapse;text-align:left;">
+            <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
+              <table style="width:100%;min-width:520px;border-collapse:collapse;text-align:left;">
                 <thead>
-                  <tr style="border-bottom:1px solid var(--border-subtle);font-family:var(--font-display);font-size:0.8rem;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;">
-                    <th style="padding:1rem;">RANK</th>
-                    <th style="padding:1rem;">DUELIST</th>
-                    <th style="padding:1rem;">WINS</th>
-                    <th style="padding:1rem;">WIN RATE</th>
-                    <th style="padding:1rem;">STREAK</th>
-                    <th style="padding:1rem;">RPS COINS</th>
+                  <tr style="border-bottom:1px solid var(--border-subtle);font-family:var(--font-display);font-size:0.75rem;color:var(--text-muted);letter-spacing:0.08em;text-transform:uppercase;">
+                    <th style="padding:0.75rem 0.6rem;">RANK</th>
+                    <th style="padding:0.75rem 0.6rem;">DUELIST</th>
+                    <th style="padding:0.75rem 0.6rem;">WINS</th>
+                    <th style="padding:0.75rem 0.6rem;">WIN RATE</th>
+                    <th style="padding:0.75rem 0.6rem;">STREAK</th>
+                    <th style="padding:0.75rem 0.6rem;">RPS COINS</th>
                   </tr>
                 </thead>
                 <tbody id="tournaments-leaderboard-rows">
@@ -392,19 +383,19 @@
            PAGE 4: ACCOUNT
            ------------------------------------------------------------------ -->
       <section id="page-account" class="page-view">
-        <div style="display:flex;flex-direction:column;gap:1.5rem;max-width:900px;margin:0 auto;width:100%;">
+        <div style="display:flex;flex-direction:column;gap:1.25rem;max-width:900px;margin:0 auto;width:100%;">
           
           <!-- Account Header Card -->
-          <div class="cyber-card" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1.5rem;">
-            <div style="display:flex;align-items:center;gap:1.5rem;">
-              <div style="width:72px;height:72px;border-radius:16px;background:linear-gradient(135deg, #13172c, #222b50);border:2px solid var(--neon-cyan);box-shadow:0 0 20px var(--neon-cyan-glow);display:flex;align-items:center;justify-content:center;font-size:2.2rem;" id="account-avatar">
+          <div class="cyber-card" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1.25rem;">
+            <div style="display:flex;align-items:center;gap:1.25rem;">
+              <div style="width:64px;height:64px;border-radius:16px;background:linear-gradient(135deg, #13172c, #222b50);border:2px solid var(--neon-cyan);box-shadow:0 0 20px var(--neon-cyan-glow);display:flex;align-items:center;justify-content:center;font-size:2rem;flex-shrink:0;" id="account-avatar">
                 ⚡
               </div>
               <div>
-                <h2 style="font-size:1.8rem;margin-bottom:0.25rem;" id="account-username">CyberChallenger</h2>
-                <div style="display:flex;align-items:center;gap:0.75rem;">
+                <h2 style="font-size:1.5rem;margin-bottom:0.2rem;" id="account-username">CyberChallenger</h2>
+                <div style="display:flex;align-items:center;gap:0.6rem;">
                   <span class="rank-badge-sm" style="background:rgba(0, 240, 255, 0.15);color:var(--neon-cyan);" id="account-rank">Platinum II</span>
-                  <span class="rank-badge-sm" style="color:var(--text-muted);">ONLINE</span>
+                  <span class="rank-badge-sm" style="color:var(--neon-green);">ONLINE</span>
                 </div>
               </div>
             </div>
@@ -413,8 +404,7 @@
             </button>
           </div>
 
-<<<<<<< HEAD
-          <!-- Account Square Navigation Buttons -->
+          <!-- Account Square Navigation Buttons (Touch Friendly) -->
           <div class="account-square-nav">
             <button class="account-square-btn active" data-account-tab="profile" title="Profile Stats">
               <span class="sq-icon">👤</span>
@@ -440,16 +430,6 @@
               <span class="sq-icon">⚡</span>
               <span class="sq-label">ACTIONS</span>
             </button>
-=======
-          <!-- Account Sub-Navigation Tabs -->
-          <div class="account-tabs-container">
-            <button class="account-tab-btn active" data-account-tab="profile">PROFILE</button>
-            <button class="account-tab-btn" data-account-tab="balances">BALANCES</button>
-            <button class="account-tab-btn" data-account-tab="game-history">GAME HISTORY</button>
-            <button class="account-tab-btn" data-account-tab="tournament-history">TOURNAMENT HISTORY</button>
-            <button class="account-tab-btn" data-account-tab="settings">SETTINGS</button>
-            <button class="account-tab-btn" data-account-tab="actions">ACTIONS</button>
->>>>>>> be0bdd1fa34c2f9ff8f28d32c4f4dfeaa88fcf2d
           </div>
 
           <!-- 1. Profile Tab -->
@@ -605,20 +585,6 @@
 
                 <div style="display:flex;align-items:center;justify-content:space-between;">
                   <div>
-<<<<<<< HEAD
-=======
-                    <div style="font-weight:700;">Screen Shake</div>
-                    <div style="font-size:0.8rem;color:var(--text-muted);">Dynamic shake on clash impacts and urgent ticks</div>
-                  </div>
-                  <label class="toggle-switch">
-                    <input type="checkbox" id="acc-shake-toggle" checked>
-                    <span class="slider"></span>
-                  </label>
-                </div>
-
-                <div style="display:flex;align-items:center;justify-content:space-between;">
-                  <div>
->>>>>>> be0bdd1fa34c2f9ff8f28d32c4f4dfeaa88fcf2d
                     <div style="font-weight:700;">Cyber Glitch Distortions</div>
                     <div style="font-size:0.8rem;color:var(--text-muted);">RGB text glitch animations on dramatic events</div>
                   </div>

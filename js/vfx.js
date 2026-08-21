@@ -1,6 +1,6 @@
 /**
  * RPS - Visual Effects Engine
- * Handles 60fps Canvas particle simulations, screen shake, screen flash, and glitch triggers.
+ * Handles 60fps Canvas particle simulations, screen flash, and glitch triggers.
  */
 
 import { store } from './state.js';
@@ -40,41 +40,13 @@ class VFXEngine {
     return store.getState().settings.vfxEnabled;
   }
 
-<<<<<<< HEAD
-=======
-  isScreenShakeEnabled() {
-    return store.getState().settings.screenShakeEnabled && this.isVFXEnabled();
-  }
-
->>>>>>> be0bdd1fa34c2f9ff8f28d32c4f4dfeaa88fcf2d
   isGlitchEnabled() {
     return store.getState().settings.glitchEffectsEnabled && this.isVFXEnabled();
   }
 
-<<<<<<< HEAD
   // --- SCREEN SHAKE (Removed) ---
   shake() {
     // Screen shake feature removed
-=======
-  // --- SCREEN SHAKE ---
-
-  shake(type = 'heavy') {
-    if (!this.isScreenShakeEnabled()) return;
-    const root = document.getElementById('app-root');
-    if (!root) return;
-
-    root.classList.remove('shake-light', 'shake-heavy');
-    // Force reflow
-    void root.offsetWidth;
-
-    if (type === 'light') {
-      root.classList.add('shake-light');
-      setTimeout(() => root.classList.remove('shake-light'), 350);
-    } else {
-      root.classList.add('shake-heavy');
-      setTimeout(() => root.classList.remove('shake-heavy'), 550);
-    }
->>>>>>> be0bdd1fa34c2f9ff8f28d32c4f4dfeaa88fcf2d
   }
 
   // --- FLASH EFFECT ---

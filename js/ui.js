@@ -1,6 +1,6 @@
 /**
- * RPS - UI Controller, Router, View Rendering & Event Handlers
- * 4 Primary Views: Home, Play, Tournaments, Account
+ * RPS - UI Controller, Navigation & Dynamic DOM Rendering
+ * Manages responsive view transitions, tournament cards, leaderboards, tactile square buttons, and HUD updates.
  */
 
 import { store } from './state.js';
@@ -14,7 +14,6 @@ class UIController {
     this.currentPage = 'home';
     this.currentAccountTab = 'profile';
     this.currentTournamentFilter = 'ALL';
-    this.onlinePlayersInterval = null;
   }
 
   init() {
@@ -24,12 +23,8 @@ class UIController {
     this.bindTournamentsEvents();
     this.bindAccountEvents();
     this.bindKeyboardShortcuts();
-<<<<<<< HEAD
-=======
-    this.startOnlinePlayerSimulation();
->>>>>>> be0bdd1fa34c2f9ff8f28d32c4f4dfeaa88fcf2d
 
-    // Subscribe to state changes
+    // Subscribe to reactive state updates
     store.subscribe((state) => {
       this.renderHUD(state);
       this.renderCurrentView(state);
@@ -112,7 +107,7 @@ class UIController {
     // Account Avatar
     const avatarEl = document.getElementById('hud-account-avatar-char');
     if (avatarEl) {
-      avatarEl.textContent = state.player.avatar || '👤';
+      avatarEl.textContent = state.player.avatar || '⚡';
     }
   }
 
@@ -128,15 +123,6 @@ class UIController {
     const state = store.getState();
     const p = state.player;
 
-<<<<<<< HEAD
-=======
-    // Online players
-    const onlineEl = document.getElementById('home-online-count');
-    if (onlineEl) {
-      onlineEl.textContent = state.onlinePlayersCount.toLocaleString();
-    }
-
->>>>>>> be0bdd1fa34c2f9ff8f28d32c4f4dfeaa88fcf2d
     // Home coin display
     const homeCoinEl = document.getElementById('home-coin-val');
     if (homeCoinEl) {
@@ -170,12 +156,15 @@ class UIController {
     if (!featured) return;
 
     container.innerHTML = `
-      <div class="featured-tournament-card" style="margin-bottom: 2rem; width: 100%;">
+      <div class="featured-tournament-card" style="width: 100%;">
         <div style="display:flex; flex-direction:column; gap:0.75rem;">
-          <div style="font-size:1.5rem; font-weight:900; color:#fff;">${featured.name}</div>
-          <div style="color:var(--text-muted); font-size:0.9rem;">${featured.format} • ${featured.startTimeText}</div>
+          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+            <div style="font-size:clamp(1.2rem, 3.5vw, 1.5rem); font-weight:900; color:#fff;">${featured.name}</div>
+            <span class="tourn-badge upcoming">FEATURED</span>
+          </div>
+          <div style="color:var(--text-muted); font-size:0.85rem;">${featured.format} • ${featured.startTimeText}</div>
           
-          <div class="tourn-meta-grid" style="max-width:500px; margin: 0.5rem 0;">
+          <div class="tourn-meta-grid" style="max-width:480px; margin: 0.25rem 0;">
             <div class="tourn-meta-item">
               <span class="tourn-meta-label">PRIZE POOL</span>
               <span class="tourn-meta-val prize">${featured.prizePool.toLocaleString()} RPS</span>
@@ -190,12 +179,12 @@ class UIController {
             </div>
           </div>
 
-          <div style="display:flex; gap:1rem; align-items:center; margin-top:0.5rem; flex-wrap:wrap;">
-            <button class="btn btn-amber ${featured.registered ? 'btn-ghost' : ''}" id="home-join-featured-btn">
+          <div style="display:flex; gap:0.75rem; align-items:center; margin-top:0.25rem; flex-wrap:wrap;">
+            <button class="btn btn-amber ${featured.registered ? 'btn-ghost' : ''}" id="home-join-featured-btn" style="flex:1; min-width:180px;">
               ${featured.registered ? '✓ REGISTERED' : `JOIN TOURNAMENT (${featured.entryFee} RPS)`}
             </button>
-            <button class="btn btn-ghost" data-navigate="tournaments">
-              VIEW ALL TOURNAMENTS →
+            <button class="btn btn-ghost" data-navigate="tournaments" style="flex:1; min-width:160px;">
+              VIEW TOURNAMENTS →
             </button>
           </div>
         </div>
@@ -215,6 +204,11 @@ class UIController {
         }
       });
     }
+
+    const viewTournBtn = container.querySelector('[data-navigate="tournaments"]');
+    if (viewTournBtn) {
+      viewTournBtn.addEventListener('click', () => this.navigateTo('tournaments'));
+    }
   }
 
   async renderHomeLeaderboardPreview() {
@@ -230,13 +224,13 @@ class UIController {
       return `
         <div class="battle-row ${glowClasses[idx]}">
           <div class="battle-players">
-            <span style="font-size:1.2rem;">${medals[idx]}</span>
-            <span style="font-size:1.2rem;">${p.avatar}</span>
+            <span style="font-size:1.1rem;">${medals[idx]}</span>
+            <span style="font-size:1.1rem;">${p.avatar}</span>
             <span class="player-tag">${p.username}</span>
           </div>
           <div class="battle-outcome">
             <span class="outcome-badge win">${p.winRate}% WR</span>
-            <span class="coin-amount" style="color:var(--neon-amber);font-size:0.85rem;">${p.wins} WINS</span>
+            <span class="coin-amount" style="color:var(--neon-amber);font-size:0.8rem;">${p.wins} WINS</span>
           </div>
         </div>
       `;
@@ -248,7 +242,7 @@ class UIController {
     if (!container) return;
 
     const state = store.getState();
-    const battles = state.gameHistory.slice(0, 5);
+    const battles = state.gameHistory.slice(0, 4);
 
     if (battles.length === 0) {
       container.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:1rem;">No recent matches recorded.</div>`;
@@ -330,7 +324,7 @@ class UIController {
               <span class="tourn-badge ${statusClass}">${t.status}</span>
             </div>
 
-            <div class="tourn-meta-grid" style="margin: 1.25rem 0;">
+            <div class="tourn-meta-grid" style="margin: 1.1rem 0;">
               <div class="tourn-meta-item">
                 <span class="tourn-meta-label">PRIZE POOL</span>
                 <span class="tourn-meta-val prize">${t.prizePool.toLocaleString()} RPS</span>
@@ -345,12 +339,12 @@ class UIController {
               </div>
             </div>
             
-            <div style="font-size:0.8rem;color:var(--text-muted);font-family:var(--font-mono);">
+            <div style="font-size:0.78rem;color:var(--text-muted);font-family:var(--font-mono);">
               ⏱ ${t.startTimeText}
             </div>
           </div>
 
-          <div>
+          <div style="margin-top:0.75rem;">
             ${t.status === 'COMPLETED' ? `
               <button class="btn btn-ghost" style="width:100%;" disabled>TOURNAMENT ENDED</button>
             ` : t.registered ? `
@@ -396,17 +390,17 @@ class UIController {
 
       return `
         <tr class="${isTop3 ? 'top-tier-row' : ''}">
-          <td style="font-family:var(--font-mono);font-weight:800;">${rankDisplay}</td>
-          <td>
-            <div style="display:flex;align-items:center;gap:0.75rem;">
-              <span style="font-size:1.3rem;">${item.avatar}</span>
+          <td style="font-family:var(--font-mono);font-weight:800;padding:0.75rem 0.6rem;">${rankDisplay}</td>
+          <td style="padding:0.75rem 0.6rem;">
+            <div style="display:flex;align-items:center;gap:0.5rem;">
+              <span style="font-size:1.2rem;">${item.avatar}</span>
               <span style="font-family:var(--font-display);font-weight:800;color:#fff;">${item.username}</span>
             </div>
           </td>
-          <td style="font-family:var(--font-mono);font-weight:700;color:var(--neon-green);">${item.wins}</td>
-          <td style="font-family:var(--font-mono);font-weight:700;">${item.winRate}%</td>
-          <td style="font-family:var(--font-mono);font-weight:700;color:var(--neon-amber);">🔥 ${item.streak}</td>
-          <td style="font-family:var(--font-mono);font-weight:700;color:var(--neon-cyan);">${item.coins.toLocaleString()} RPS</td>
+          <td style="font-family:var(--font-mono);font-weight:700;color:var(--neon-green);padding:0.75rem 0.6rem;">${item.wins}</td>
+          <td style="font-family:var(--font-mono);font-weight:700;padding:0.75rem 0.6rem;">${item.winRate}%</td>
+          <td style="font-family:var(--font-mono);font-weight:700;color:var(--neon-amber);padding:0.75rem 0.6rem;">🔥 ${item.streak}</td>
+          <td style="font-family:var(--font-mono);font-weight:700;color:var(--neon-cyan);padding:0.75rem 0.6rem;white-space:nowrap;">${item.coins.toLocaleString()} RPS</td>
         </tr>
       `;
     }).join('');
@@ -430,11 +424,7 @@ class UIController {
     this.currentAccountTab = tabName;
     audio.play('UI_CLICK');
 
-<<<<<<< HEAD
-    document.querySelectorAll('.account-tab-btn, .account-square-btn').forEach(btn => {
-=======
-    document.querySelectorAll('.account-tab-btn').forEach(btn => {
->>>>>>> be0bdd1fa34c2f9ff8f28d32c4f4dfeaa88fcf2d
+    document.querySelectorAll('.account-square-btn').forEach(btn => {
       if (btn.getAttribute('data-account-tab') === tabName) {
         btn.classList.add('active');
       } else {
@@ -542,13 +532,8 @@ class UIController {
   }
 
   bindAccountEvents() {
-<<<<<<< HEAD
     // Tab switching (Square Buttons & Sub-Tabs)
     document.querySelectorAll('[data-account-tab]').forEach(btn => {
-=======
-    // Tab switching
-    document.querySelectorAll('.account-tab-btn').forEach(btn => {
->>>>>>> be0bdd1fa34c2f9ff8f28d32c4f4dfeaa88fcf2d
       btn.addEventListener('click', () => {
         const tab = btn.getAttribute('data-account-tab');
         this.switchAccountTab(tab);
@@ -573,10 +558,6 @@ class UIController {
     const soundToggle = document.getElementById('acc-sound-toggle');
     const musicToggle = document.getElementById('acc-music-toggle');
     const vfxToggle = document.getElementById('acc-vfx-toggle');
-<<<<<<< HEAD
-=======
-    const shakeToggle = document.getElementById('acc-shake-toggle');
->>>>>>> be0bdd1fa34c2f9ff8f28d32c4f4dfeaa88fcf2d
     const glitchToggle = document.getElementById('acc-glitch-toggle');
     const soundVol = document.getElementById('acc-sound-vol');
     const musicVol = document.getElementById('acc-music-vol');
@@ -604,16 +585,6 @@ class UIController {
       });
     }
 
-<<<<<<< HEAD
-=======
-    if (shakeToggle) {
-      shakeToggle.checked = s.screenShakeEnabled;
-      shakeToggle.addEventListener('change', (e) => {
-        store.updateSettings({ screenShakeEnabled: e.target.checked });
-      });
-    }
-
->>>>>>> be0bdd1fa34c2f9ff8f28d32c4f4dfeaa88fcf2d
     if (glitchToggle) {
       glitchToggle.checked = s.glitchEffectsEnabled;
       glitchToggle.addEventListener('change', (e) => {
@@ -672,18 +643,6 @@ class UIController {
       }
     });
   }
-<<<<<<< HEAD
-=======
-
-  // --- ONLINE PLAYERS FLUCTUATION SIMULATION ---
-
-  startOnlinePlayerSimulation() {
-    this.onlinePlayersInterval = setInterval(() => {
-      const delta = Math.floor(Math.random() * 7) - 3;
-      store.updateOnlineCount(delta);
-    }, 4000);
-  }
->>>>>>> be0bdd1fa34c2f9ff8f28d32c4f4dfeaa88fcf2d
 }
 
 export const ui = new UIController();

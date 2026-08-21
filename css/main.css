@@ -1,5 +1,5 @@
 /* ==========================================================================
-   RPS - DARK ARCADE / WEB3 DESIGN SYSTEM & CORE STYLES
+   RPS - DARK ARCADE COMPETITIVE DESIGN SYSTEM & CORE STYLES
    ========================================================================== */
 
 :root {
@@ -43,12 +43,12 @@
   --transition-fast: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
   --transition-normal: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   --transition-slow: 0.5s cubic-bezier(0.16, 1, 0.3, 1);
-  --transition-bounce: 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  --transition-bounce: 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
 
   /* Layout */
-  --header-height: 72px;
-  --footer-height: 64px;
-  --max-width: 1200px;
+  --header-height: 70px;
+  --footer-height: 62px;
+  --max-width: 1140px;
 }
 
 /* Reset & Box Sizing */
@@ -67,10 +67,13 @@ html {
   font-family: var(--font-body);
   overflow-x: hidden;
   height: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 body {
   min-height: 100vh;
+  min-height: 100dvh;
   background-color: var(--bg-primary);
   background-image: 
     radial-gradient(circle at 50% 0%, rgba(0, 240, 255, 0.07) 0%, transparent 60%),
@@ -85,18 +88,37 @@ body {
   user-select: none;
 }
 
+/* Slim Cyber Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-primary);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(0, 240, 255, 0.25);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--neon-cyan);
+}
+
 /* CRT Scanlines Overlay */
 body::before {
   content: " ";
   display: block;
   position: fixed;
   top: 0; left: 0; bottom: 0; right: 0;
-  background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), 
-              linear-gradient(90deg, rgba(255, 0, 0, 0.02), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.02));
+  background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.22) 50%), 
+              linear-gradient(90deg, rgba(255, 0, 0, 0.015), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.015));
   z-index: 999;
   background-size: 100% 3px, 6px 100%;
   pointer-events: none;
-  opacity: 0.6;
+  opacity: 0.5;
 }
 
 /* Global VFX Canvas */
@@ -124,15 +146,15 @@ body::before {
   transition: opacity 0.08s ease-out;
 }
 
-/* Screen Shake Container */
+/* App Container */
 #app-root {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  min-height: 100dvh;
   width: 100%;
   position: relative;
   z-index: 10;
-  transform-origin: center center;
 }
 
 /* Typography Defaults */
@@ -140,12 +162,16 @@ h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-display);
   font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   color: var(--text-pure);
 }
 
 p, span, label, input, button {
   font-family: var(--font-body);
+}
+
+button {
+  touch-action: manipulation;
 }
 
 a {
@@ -165,9 +191,9 @@ a:hover {
   top: 0;
   z-index: 100;
   height: var(--header-height);
-  background: rgba(7, 7, 10, 0.85);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(7, 7, 10, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
@@ -176,51 +202,48 @@ a:hover {
   transition: border-color var(--transition-normal);
 }
 
-.hud-header.glow {
-  border-bottom-color: var(--neon-cyan);
-  box-shadow: 0 4px 20px rgba(0, 240, 255, 0.15);
-}
-
 .brand-container {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.65rem;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .brand-logo {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
   background: linear-gradient(135deg, #121422, #1c2035);
   border: 1px solid var(--neon-cyan);
   border-radius: 8px;
-  box-shadow: 0 0 12px var(--neon-cyan-glow);
+  box-shadow: 0 0 10px var(--neon-cyan-glow);
   position: relative;
   overflow: hidden;
+  flex-shrink: 0;
 }
 
 .brand-logo svg {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   fill: var(--neon-cyan);
   filter: drop-shadow(0 0 4px var(--neon-cyan));
 }
 
 .brand-name {
-  font-size: 1.5rem;
+  font-size: 1.45rem;
   font-weight: 900;
   letter-spacing: 0.15em;
   background: linear-gradient(90deg, #ffffff 0%, var(--neon-cyan) 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
-  text-shadow: 0 0 20px rgba(0, 240, 255, 0.3);
+  text-shadow: 0 0 15px rgba(0, 240, 255, 0.3);
 }
 
 .brand-badge {
-  font-size: 0.65rem;
+  font-size: 0.6rem;
   font-family: var(--font-mono);
   background: rgba(0, 240, 255, 0.12);
   color: var(--neon-cyan);
@@ -235,14 +258,14 @@ a:hover {
 .hud-nav {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.35rem;
 }
 
 .nav-link {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.5rem 1rem;
+  padding: 0.45rem 0.9rem;
   color: var(--text-muted);
   font-family: var(--font-display);
   font-size: 0.85rem;
@@ -283,21 +306,23 @@ a:hover {
 .hud-actions {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.75rem;
+  flex-shrink: 0;
 }
 
 /* Coin Balance Chip */
 .coin-chip {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  background: rgba(19, 21, 34, 0.8);
+  gap: 0.45rem;
+  background: rgba(19, 21, 34, 0.85);
   border: 1px solid rgba(255, 183, 0, 0.35);
   border-radius: 20px;
-  padding: 0.35rem 0.85rem;
-  box-shadow: 0 0 10px rgba(255, 183, 0, 0.15);
+  padding: 0.3rem 0.75rem;
+  box-shadow: 0 0 10px rgba(255, 183, 0, 0.12);
   cursor: pointer;
   transition: all var(--transition-fast);
+  touch-action: manipulation;
 }
 
 .coin-chip:hover {
@@ -307,8 +332,8 @@ a:hover {
 }
 
 .coin-icon {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   background: linear-gradient(135deg, #ffb700, #ff8400);
   border-radius: 50%;
   display: flex;
@@ -316,21 +341,23 @@ a:hover {
   justify-content: center;
   font-family: var(--font-display);
   font-weight: 900;
-  font-size: 0.65rem;
+  font-size: 0.6rem;
   color: #000;
   box-shadow: 0 0 6px var(--neon-amber);
+  flex-shrink: 0;
 }
 
 .coin-amount {
   font-family: var(--font-mono);
   font-weight: 700;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   color: #fff;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 
 .coin-ticker {
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   font-family: var(--font-display);
   color: var(--neon-amber);
   font-weight: 800;
@@ -351,7 +378,7 @@ a:hover {
   z-index: 100;
   justify-content: space-around;
   align-items: center;
-  padding: 0 0.5rem;
+  padding: 0 0.25rem;
 }
 
 .mobile-nav-item {
@@ -359,22 +386,23 @@ a:hover {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.2rem;
+  gap: 0.15rem;
   color: var(--text-muted);
-  font-size: 0.65rem;
+  font-size: 0.62rem;
   font-family: var(--font-display);
   font-weight: 700;
   text-transform: uppercase;
-  padding: 0.4rem;
+  padding: 0.35rem 0.2rem;
   border-radius: 8px;
   transition: all var(--transition-fast);
   cursor: pointer;
   flex: 1;
+  touch-action: manipulation;
 }
 
 .mobile-nav-item svg {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   stroke: currentColor;
   stroke-width: 2;
   fill: none;
@@ -396,7 +424,7 @@ main.app-main {
   max-width: var(--max-width);
   width: 100%;
   margin: 0 auto;
-  padding: 2rem 1.5rem;
+  padding: 1.75rem 1.25rem;
   position: relative;
 }
 
@@ -406,8 +434,8 @@ main.app-main {
   flex-direction: column;
   width: 100%;
   opacity: 0;
-  transform: translateY(12px);
-  transition: opacity 0.3s ease-out, transform 0.3s ease-out;
+  transform: translateY(8px);
+  transition: opacity 0.25s ease-out, transform 0.25s ease-out;
 }
 
 .page-view.active {
@@ -416,36 +444,6 @@ main.app-main {
   transform: translateY(0);
 }
 
-<<<<<<< HEAD
-=======
-/* Screen Shake Keyframes */
-@keyframes screenShakeLight {
-  0%, 100% { transform: translate(0, 0) rotate(0deg); }
-  20% { transform: translate(-3px, 2px) rotate(-0.5deg); }
-  40% { transform: translate(3px, -2px) rotate(0.5deg); }
-  60% { transform: translate(-2px, -1px) rotate(-0.2deg); }
-  80% { transform: translate(2px, 2px) rotate(0.2deg); }
-}
-
-@keyframes screenShakeHeavy {
-  0%, 100% { transform: translate(0, 0) scale(1) rotate(0deg); }
-  10% { transform: translate(-8px, -6px) scale(1.02) rotate(-1deg); }
-  25% { transform: translate(7px, 5px) scale(0.99) rotate(1.2deg); }
-  40% { transform: translate(-6px, 4px) scale(1.01) rotate(-0.8deg); }
-  55% { transform: translate(5px, -4px) scale(1.0) rotate(0.6deg); }
-  70% { transform: translate(-3px, 2px) rotate(-0.3deg); }
-  85% { transform: translate(2px, -1px) rotate(0.1deg); }
-}
-
-.shake-light {
-  animation: screenShakeLight 0.35s ease-in-out;
-}
-
-.shake-heavy {
-  animation: screenShakeHeavy 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97);
-}
-
->>>>>>> be0bdd1fa34c2f9ff8f28d32c4f4dfeaa88fcf2d
 /* Responsive Media Queries */
 @media (max-width: 900px) {
   .hud-nav {
@@ -457,7 +455,7 @@ main.app-main {
   }
 
   main.app-main {
-    padding: 1.25rem 1rem calc(var(--footer-height) + 1.25rem);
+    padding: 1rem 1rem calc(var(--footer-height) + 1.25rem);
   }
 
   .brand-name {
@@ -466,8 +464,27 @@ main.app-main {
 }
 
 @media (max-width: 480px) {
+  :root {
+    --header-height: 62px;
+  }
+
   .hud-header {
-    padding: 0 1rem;
+    padding: 0 0.85rem;
+  }
+
+  .brand-logo {
+    width: 32px;
+    height: 32px;
+  }
+
+  .brand-logo svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .brand-name {
+    font-size: 1.15rem;
+    letter-spacing: 0.1em;
   }
 
   .brand-badge {
@@ -475,7 +492,12 @@ main.app-main {
   }
 
   .coin-chip {
-    padding: 0.25rem 0.6rem;
+    padding: 0.25rem 0.55rem;
+    gap: 0.35rem;
+  }
+
+  .coin-amount {
+    font-size: 0.8rem;
   }
 
   .coin-ticker {
