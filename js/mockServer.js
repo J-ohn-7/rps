@@ -1,9 +1,7 @@
 /**
- * RPS - Mock Server Adapter (Cloudflare Worker & Durable Object Simulation)
- *
- * NOTE: The client is deliberately non-authoritative.
- * When migrating to a real Cloudflare Worker / Durable Object / Supabase backend,
- * this module will be replaced with real fetch() / WebSocket calls to the server endpoint.
+ * RPS - Mock Server & Competitive AI Engine
+ * Non-authoritative client simulator for Cloudflare Workers / Durable Objects.
+ * Evaluates tactical RPS combat logic, AI playstyles, and dynamic ELO leaderboard sorting.
  */
 
 import { CONFIG } from './config.js';
@@ -17,7 +15,7 @@ class MockServerAdapter {
   /**
    * Simulates network latency
    */
-  async _delay(minMs = 200, maxMs = 600) {
+  async _delay(minMs = 200, maxMs = 500) {
     const ms = Math.floor(Math.random() * (maxMs - minMs + 1)) + minMs;
     return new Promise(resolve => setTimeout(resolve, ms));
   }
@@ -25,18 +23,36 @@ class MockServerAdapter {
   /**
    * Matchmaking API: Finds an opponent and creates a server session
    */
-  async findMatch(playerData) {
+  async findMatch(playerData, isTournament = false, customOpponentName = null, tournId = null) {
     await this._delay(CONFIG.GAMEPLAY.MATCHMAKING_MIN_DELAY_MS, CONFIG.GAMEPLAY.MATCHMAKING_MAX_DELAY_MS);
 
-    // Pick a random opponent from bot roster
-    const botIndex = Math.floor(Math.random() * CONFIG.BOT_PROFILES.length);
-    const opponent = { ...CONFIG.BOT_PROFILES[botIndex] };
+    let opponent;
+    if (customOpponentName) {
+      opponent = CONFIG.BOT_PROFILES.find(b => b.name === customOpponentName) || {
+        name: customOpponentName,
+        avatar: '🤖',
+        rank: 'Diamond I',
+        elo: 1600,
+        streak: 3,
+        winRate: 60,
+        playstyle: 'UNPREDICTABLE'
+      };
+    } else {
+      // Find opponent close to player's ELO
+      const playerElo = playerData.eloRating || 1400;
+      const sorted = [...CONFIG.BOT_PROFILES].sort((a, b) => Math.abs(a.elo - playerElo) - Math.abs(b.elo - playerElo));
+      const pool = sorted.slice(0, 4);
+      opponent = { ...pool[Math.floor(Math.random() * pool.length)] };
+    }
 
     const matchId = 'match_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
 
     const session = {
       matchId,
       opponent,
+      playerData,
+      isTournament,
+      tournId,
       startTime: Date.now(),
       status: 'AWAITING_CHOICES'
     };
@@ -47,27 +63,28 @@ class MockServerAdapter {
       success: true,
       matchId,
       opponent,
+      isTournament,
+      tournId,
       serverTimestamp: Date.now()
     };
   }
 
   /**
-   * Submit Choice API: Server determines opponent move, evaluates winner, and computes rewards.
-   * Client NEVER decides who wins or the RPS Coins delta.
+   * Submit Choice API: AI determines move based on combat strategy.
+   * Client NEVER authoritatively decides winner or coin rewards.
    */
   async submitChoice(matchId, playerChoice) {
-    await this._delay(300, 700);
+    await this._delay(250, 600);
 
     const session = this.activeMatches.get(matchId);
     if (!session) {
       throw new Error('Match session expired or invalid');
     }
 
-    // Server-side Bot Decision Matrix
-    const choices = ['rock', 'paper', 'scissors'];
-    const opponentChoice = choices[Math.floor(Math.random() * choices.length)];
+    const opponent = session.opponent;
+    const opponentChoice = this._determineBotMove(opponent.playstyle, playerChoice);
 
-    // Server Authoritative Result Computation
+    // Compute Result
     let result = 'DRAW';
     let rpsCoinsDelta = CONFIG.GAMEPLAY.DRAW_REWARD_RPS_COINS;
 
@@ -99,47 +116,111 @@ class MockServerAdapter {
       opponentChoice,
       result, // 'VICTORY' | 'DEFEAT' | 'DRAW'
       rpsCoinsDelta,
+      isTournament: session.isTournament,
+      tournId: session.tournId,
       explanation: this._getExplanation(playerChoice, opponentChoice, result)
     };
   }
 
+  _determineBotMove(playstyle, playerChoice) {
+    const choices = ['rock', 'paper', 'scissors'];
+    const counters = { rock: 'paper', paper: 'scissors', scissors: 'rock' };
+    const losers = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
+
+    const roll = Math.random();
+
+    switch (playstyle) {
+      case 'COUNTER':
+        // 55% chance to predict player move, 45% random
+        if (roll < 0.55 && playerChoice) {
+          return counters[playerChoice];
+        }
+        return choices[Math.floor(Math.random() * choices.length)];
+
+      case 'AGGRESSIVE':
+        // Favors Rock heavily (60%), 20% Scissors, 20% Paper
+        if (roll < 0.60) return 'rock';
+        if (roll < 0.80) return 'scissors';
+        return 'paper';
+
+      case 'DEFENSIVE':
+        // Favors Paper (60%), 20% Rock, 20% Scissors
+        if (roll < 0.60) return 'paper';
+        if (roll < 0.80) return 'rock';
+        return 'scissors';
+
+      case 'PATTERN':
+        // Tends towards Scissors
+        if (roll < 0.50) return 'scissors';
+        if (roll < 0.75) return 'rock';
+        return 'paper';
+
+      default:
+        return choices[Math.floor(Math.random() * choices.length)];
+    }
+  }
+
   _getExplanation(pChoice, oChoice, result) {
     if (result === 'DRAW') {
-      return `Both picked ${pChoice.toUpperCase()}! Standoff.`;
+      return `Both combatants locked ${pChoice.toUpperCase()}! Standoff.`;
     }
     const capP = pChoice.toUpperCase();
     const capO = oChoice.toUpperCase();
-    if (pChoice === 'rock' && oChoice === 'scissors') return 'ROCK crushes SCISSORS!';
-    if (pChoice === 'paper' && oChoice === 'rock') return 'PAPER covers ROCK!';
-    if (pChoice === 'scissors' && oChoice === 'paper') return 'SCISSORS cuts PAPER!';
-    if (oChoice === 'rock' && pChoice === 'scissors') return 'Enemy ROCK crushed your SCISSORS!';
-    if (oChoice === 'paper' && pChoice === 'rock') return 'Enemy PAPER covered your ROCK!';
-    if (oChoice === 'scissors' && pChoice === 'paper') return 'Enemy SCISSORS cut your PAPER!';
+    if (pChoice === 'rock' && oChoice === 'scissors') return 'Your ROCK crushed enemy SCISSORS!';
+    if (pChoice === 'paper' && oChoice === 'rock') return 'Your PAPER covered enemy ROCK!';
+    if (pChoice === 'scissors' && oChoice === 'paper') return 'Your SCISSORS sliced enemy PAPER!';
+    if (oChoice === 'rock' && pChoice === 'scissors') return 'Enemy ROCK shattered your SCISSORS!';
+    if (oChoice === 'paper' && pChoice === 'rock') return 'Enemy PAPER enveloped your ROCK!';
+    if (oChoice === 'scissors' && pChoice === 'paper') return 'Enemy SCISSORS cut through your PAPER!';
     return `${capP} vs ${capO}`;
   }
 
   /**
-   * Fetch Competitive Leaderboard API
+   * Fetch Dynamic Competitive Leaderboard
+   * Integrates the real player directly into the sorted rankings based on live ELO rating!
    */
   async fetchLeaderboard() {
-    await this._delay(150, 400);
-    return [
-      { rank: 1, username: 'ZeroLag', avatar: '🌐', wins: 284, winRate: 82, streak: 12, coins: 28400, tier: 'Grandmaster' },
-      { rank: 2, username: 'GlitchReaper', avatar: '💀', wins: 219, winRate: 79, streak: 9, coins: 21900, tier: 'Challenger' },
-      { rank: 3, username: 'NeonValkyrie', avatar: '⚡', wins: 185, winRate: 74, streak: 7, coins: 18500, tier: 'Master I' },
-      { rank: 4, username: 'CyberSamurai', avatar: '⚔️', wins: 142, winRate: 68, streak: 4, coins: 14200, tier: 'Diamond III' },
-      { rank: 5, username: 'HyperNova', avatar: '💥', wins: 110, winRate: 66, streak: 5, coins: 11000, tier: 'Diamond I' },
-      { rank: 6, username: 'KryptonX', avatar: '🤖', wins: 88, winRate: 59, streak: 2, coins: 8800, tier: 'Platinum II' },
-      { rank: 7, username: 'PixelGhost', avatar: '👻', wins: 76, winRate: 55, streak: 3, coins: 7600, tier: 'Platinum IV' },
-      { rank: 8, username: 'ShadowByte', avatar: '👾', wins: 64, winRate: 52, streak: 1, coins: 6400, tier: 'Gold I' }
+    await this._delay(100, 300);
+    const p = store.getState().player;
+    const totalMatches = p.wins + p.losses + p.draws;
+    const playerWinRate = totalMatches > 0 ? Math.round((p.wins / totalMatches) * 100) : 0;
+
+    const allDuelists = [
+      ...CONFIG.BOT_PROFILES.map(b => ({
+        username: b.name,
+        avatar: b.avatar,
+        rankTier: b.rank,
+        elo: b.elo,
+        streak: b.streak,
+        winRate: b.winRate,
+        isPlayer: false
+      })),
+      {
+        username: p.username,
+        avatar: p.avatar,
+        rankTier: p.rankTier,
+        elo: p.eloRating,
+        streak: p.currentStreak,
+        winRate: playerWinRate,
+        isPlayer: true
+      }
     ];
+
+    // Sort by ELO descending
+    allDuelists.sort((a, b) => b.elo - a.elo);
+
+    // Assign positions
+    return allDuelists.map((d, idx) => ({
+      rank: idx + 1,
+      ...d
+    }));
   }
 
   /**
    * Fetch Tournaments API
    */
   async fetchTournaments() {
-    await this._delay(150, 350);
+    await this._delay(100, 250);
     return store.getState().tournaments;
   }
 
@@ -147,7 +228,7 @@ class MockServerAdapter {
    * Join Tournament API
    */
   async joinTournament(tournId) {
-    await this._delay(250, 500);
+    await this._delay(200, 450);
     return store.registerForTournament(tournId);
   }
 }

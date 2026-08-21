@@ -1,6 +1,6 @@
 /**
  * RPS - Visual Effects Engine
- * Handles 60fps Canvas particle simulations, screen flash, and glitch triggers.
+ * Handles 60fps Canvas particle simulations, screen flash, glitch triggers, and CRT scanlines toggle.
  */
 
 import { store } from './state.js';
@@ -25,7 +25,20 @@ class VFXEngine {
 
     window.addEventListener('resize', () => this.resize());
     this.initAmbientParticles();
+    this.applySettings();
     this.loop();
+  }
+
+  applySettings() {
+    const s = store.getState().settings;
+    this.setScanlines(s.scanlinesEnabled !== false);
+  }
+
+  setScanlines(enabled) {
+    const scanlineEl = document.getElementById('scanlines-overlay');
+    if (scanlineEl) {
+      scanlineEl.style.display = enabled ? 'block' : 'none';
+    }
   }
 
   resize() {
@@ -44,9 +57,8 @@ class VFXEngine {
     return store.getState().settings.glitchEffectsEnabled && this.isVFXEnabled();
   }
 
-  // --- SCREEN SHAKE (Removed) ---
   shake() {
-    // Screen shake feature removed
+    // Screen shaking feature removed per design
   }
 
   // --- FLASH EFFECT ---
@@ -81,16 +93,16 @@ class VFXEngine {
 
   initAmbientParticles() {
     this.ambientParticles = [];
-    const count = Math.min(35, Math.floor(window.innerWidth / 35));
+    const count = Math.min(30, Math.floor(window.innerWidth / 40));
     for (let i = 0; i < count; i++) {
       this.ambientParticles.push({
         x: Math.random() * this.width,
         y: Math.random() * this.height,
-        vx: (Math.random() - 0.5) * 0.4,
-        vy: -Math.random() * 0.5 - 0.2,
+        vx: (Math.random() - 0.5) * 0.35,
+        vy: -Math.random() * 0.4 - 0.15,
         size: Math.random() * 2 + 1,
         color: Math.random() > 0.5 ? 'rgba(0, 240, 255, ' : 'rgba(157, 0, 255, ',
-        alpha: Math.random() * 0.4 + 0.1,
+        alpha: Math.random() * 0.35 + 0.1,
         fading: Math.random() * 0.01 + 0.005
       });
     }
@@ -103,19 +115,19 @@ class VFXEngine {
     if (!this.isVFXEnabled()) return;
     const originX = x ?? this.width / 2;
     const originY = y ?? this.height / 2;
-    const count = 70;
+    const count = 65;
 
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
-      const speed = Math.random() * 12 + 3;
-      const colors = ['#00f0ff', '#ff0055', '#ffb700', '#ffffff', '#9d00ff'];
+      const speed = Math.random() * 11 + 3;
+      const colors = ['#00f0ff', '#ff0055', '#ffd700', '#ffffff', '#9d00ff'];
       
       this.particles.push({
         x: originX,
         y: originY,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed,
-        size: Math.random() * 4 + 2,
+        size: Math.random() * 3.5 + 2,
         color: colors[Math.floor(Math.random() * colors.length)],
         alpha: 1,
         decay: Math.random() * 0.025 + 0.015,
@@ -126,15 +138,15 @@ class VFXEngine {
   }
 
   /**
-   * Spawn victory celebration confetti / radiant stars
+   * Spawn victory celebration confetti
    */
   spawnVictoryConfetti() {
     if (!this.isVFXEnabled()) return;
-    const count = 90;
+    const count = 85;
     for (let i = 0; i < count; i++) {
       const x = Math.random() * this.width;
       const y = -10;
-      const colors = ['#00ff88', '#00f0ff', '#ffb700', '#ffffff'];
+      const colors = ['#00ff88', '#00f0ff', '#ffd700', '#ffffff'];
 
       this.particles.push({
         x: x,
@@ -158,16 +170,16 @@ class VFXEngine {
    */
   spawnDefeatEmbers() {
     if (!this.isVFXEnabled()) return;
-    const count = 45;
+    const count = 40;
     for (let i = 0; i < count; i++) {
-      const x = (this.width / 2) + (Math.random() - 0.5) * 300;
-      const y = this.height / 2 + 50;
+      const x = (this.width / 2) + (Math.random() - 0.5) * 280;
+      const y = this.height / 2 + 40;
 
       this.particles.push({
         x: x,
         y: y,
         vx: (Math.random() - 0.5) * 2,
-        vy: -Math.random() * 3 - 1,
+        vy: -Math.random() * 2.5 - 1,
         size: Math.random() * 3 + 1,
         color: '#ff0055',
         alpha: 0.9,
@@ -188,7 +200,7 @@ class VFXEngine {
         p.y += p.vy;
         p.alpha += p.fading;
 
-        if (p.alpha <= 0.1 || p.alpha >= 0.5) p.fading = -p.fading;
+        if (p.alpha <= 0.1 || p.alpha >= 0.45) p.fading = -p.fading;
         if (p.y < 0) p.y = this.height;
         if (p.x < 0) p.x = this.width;
         if (p.x > this.width) p.x = 0;
@@ -199,7 +211,7 @@ class VFXEngine {
         this.ctx.fill();
       });
 
-      // Render Dynamic Action Particles
+      // Render Action Particles
       for (let i = this.particles.length - 1; i >= 0; i--) {
         const p = this.particles[i];
         p.x += p.vx;
@@ -225,7 +237,6 @@ class VFXEngine {
           this.ctx.beginPath();
           this.ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
           this.ctx.fill();
-          // Glow tail
           this.ctx.strokeStyle = p.color;
           this.ctx.lineWidth = 1;
           this.ctx.beginPath();

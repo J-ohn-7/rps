@@ -1,6 +1,6 @@
 /**
- * RPS - Core Game Controller & Arena State Machine
- * Orchestrates Matchmaking -> 10s Countdown -> Choice Selection -> Clash VFX -> Result Sequence.
+ * RPS - Core Game Controller & Match State Machine
+ * Orchestrates Matchmaking Queue -> 10s Selection Countdown -> Choice Lock -> Clash Sequence -> Result Resolution.
  */
 
 import { CONFIG } from './config.js';
@@ -18,34 +18,72 @@ class GameController {
     this.countdownTimer = null;
     this.timeLeft = 10;
     this.isResolving = false;
+    this.isTournamentMatch = false;
+    this.tournamentId = null;
   }
 
   /**
-   * Starts Matchmaking Flow
+   * Starts Standard Ranked Matchmaking
    */
   async startMatchmaking() {
     this.resetState();
+    this.isTournamentMatch = false;
+    this.tournamentId = null;
     audio.play('UI_CLICK');
 
-    // Show Matchmaking Queue UI
     this._toggleView('matchmaking');
+    this._setMatchmakingStatus('SEARCHING FOR OPPONENT...', 'Finding an active online challenger in your rank tier...');
 
     try {
       const matchData = await serverApi.findMatch(store.getState().player);
-      this.currentMatchId = matchData.matchId;
-      this.opponent = matchData.opponent;
-
-      // Match Found Animation & Audio
-      audio.play('MATCH_FOUND');
-      vfx.triggerGlitch('.match-status-title', 400);
-
-      setTimeout(() => {
-        this.enterArena();
-      }, 700);
-
+      this._handleMatchFound(matchData);
     } catch (err) {
       console.error('Matchmaking error:', err);
     }
+  }
+
+  /**
+   * Starts a Specific Tournament Match
+   */
+  async startTournamentMatch(tournId, opponentName, roundNumber) {
+    this.resetState();
+    this.isTournamentMatch = true;
+    this.tournamentId = tournId;
+    audio.play('UI_CLICK');
+
+    this._toggleView('matchmaking');
+    const roundTitles = { 1: 'QUARTERFINALS', 2: 'SEMIFINALS', 3: 'GRAND FINALS' };
+    const roundTitle = roundTitles[roundNumber] || `ROUND ${roundNumber}`;
+    this._setMatchmakingStatus(`TOURNAMENT: ${roundTitle}`, `Loading match against ${opponentName}...`);
+
+    try {
+      const matchData = await serverApi.findMatch(store.getState().player, true, opponentName, tournId);
+      this._handleMatchFound(matchData);
+    } catch (err) {
+      console.error('Tournament match start error:', err);
+    }
+  }
+
+  _handleMatchFound(matchData) {
+    this.currentMatchId = matchData.matchId;
+    this.opponent = matchData.opponent;
+
+    audio.play('MATCH_FOUND');
+    vfx.triggerGlitch('.match-status-title', 400);
+
+    setTimeout(() => {
+      this.enterArena();
+    }, 600);
+  }
+
+  _setMatchmakingStatus(title, status) {
+    const titleEl = document.querySelector('.match-status-title');
+    const statusEl = document.querySelector('.matchmaking-status');
+    if (titleEl) {
+      titleEl.textContent = title;
+      titleEl.setAttribute('data-text', title);
+    }
+    if (statusEl) statusEl.textContent = status;
   }
 
   /**
@@ -98,7 +136,6 @@ class GameController {
     }
 
     if (barEl) {
-      // 160 is full circle stroke-dasharray
       const offset = 160 - (seconds / CONFIG.GAMEPLAY.COUNTDOWN_SECONDS) * 160;
       barEl.style.strokeDashoffset = offset;
 
@@ -141,13 +178,12 @@ class GameController {
 
     try {
       this.isResolving = true;
-      // Non-authoritative server verification
       const serverResult = await serverApi.submitChoice(this.currentMatchId, choice);
       
-      // Dramatic clash sequence
+      // Trigger clash sequence
       setTimeout(() => {
         this.triggerClashSequence(serverResult);
-      }, 500);
+      }, 400);
 
     } catch (err) {
       console.error('Resolution error:', err);
@@ -174,7 +210,6 @@ class GameController {
    * Dramatic Clash Animation
    */
   triggerClashSequence(serverResult) {
-    // Hide choice selection
     const selectionArea = document.getElementById('choice-selection-area');
     const clashStage = document.getElementById('battle-clash-stage');
     const waitBanner = document.getElementById('waiting-opponent-banner');
@@ -183,7 +218,7 @@ class GameController {
     if (waitBanner) waitBanner.classList.remove('active');
     if (clashStage) clashStage.classList.add('active');
 
-    // Set icons for clash nodes
+    // Set clash fighter icons
     this._setClashFighterIcon('player-clash-icon', serverResult.playerChoice);
     this._setClashFighterIcon('opponent-clash-icon', serverResult.opponentChoice);
 
@@ -197,20 +232,19 @@ class GameController {
 
     // Impact timing
     setTimeout(() => {
-      // 💥 CLASH IMPACT EVENT
       audio.play('CLASH_IMPACT');
-      vfx.flash('rgba(0, 240, 255, 0.4)', 150);
+      vfx.flash('rgba(0, 240, 255, 0.35)', 120);
       
       const clashBox = clashStage.getBoundingClientRect();
       vfx.spawnClashSparks(clashBox.left + clashBox.width / 2, clashBox.top + clashBox.height / 2);
-      vfx.triggerGlitch('.clash-vs-text', 500);
+      vfx.triggerGlitch('.clash-vs-text', 450);
 
-      // Transition to result sequence
+      // Show result
       setTimeout(() => {
         this.showResult(serverResult);
-      }, 1000);
+      }, 900);
 
-    }, 700);
+    }, 650);
   }
 
   _setClashFighterIcon(elementId, choice) {
@@ -239,6 +273,8 @@ class GameController {
     const headlineEl = document.getElementById('result-headline');
     const expEl = document.getElementById('result-explanation');
     const rpsDeltaEl = document.getElementById('reward-rps-delta');
+    const eloDeltaEl = document.getElementById('reward-elo-delta');
+    const rematchBtn = document.getElementById('rematch-btn');
 
     if (headlineEl) {
       headlineEl.textContent = serverResult.result;
@@ -253,6 +289,20 @@ class GameController {
       rpsDeltaEl.className = 'reward-item-val ' + (delta > 0 ? 'green' : (delta < 0 ? 'crimson' : 'amber'));
     }
 
+    if (eloDeltaEl) {
+      const eloD = serverResult.result === 'VICTORY' ? `+${CONFIG.GAMEPLAY.WIN_ELO_DELTA}` : (serverResult.result === 'DEFEAT' ? `-${CONFIG.GAMEPLAY.LOSS_ELO_DELTA}` : '+0');
+      eloDeltaEl.textContent = `${eloD} ELO`;
+      eloDeltaEl.className = 'reward-item-val ' + (serverResult.result === 'VICTORY' ? 'cyan' : (serverResult.result === 'DEFEAT' ? 'crimson' : 'amber'));
+    }
+
+    if (rematchBtn) {
+      if (this.isTournamentMatch) {
+        rematchBtn.textContent = '🏆 VIEW BRACKET';
+      } else {
+        rematchBtn.textContent = '⚔️ REMATCH [SPACE]';
+      }
+    }
+
     // Audio & Particles based on outcome
     if (serverResult.result === 'VICTORY') {
       audio.play('VICTORY');
@@ -264,22 +314,28 @@ class GameController {
       audio.play('SELECTION');
     }
 
-    // Update global state & persistence
+    // Record Match Result into Store
     store.recordMatchResult(
       serverResult.result,
       this.opponent.name,
       serverResult.playerChoice,
       serverResult.opponentChoice,
-      serverResult.rpsCoinsDelta
+      serverResult.rpsCoinsDelta,
+      this.isTournamentMatch,
+      this.tournamentId
     );
   }
 
   /**
-   * Rematch Action
+   * Rematch / Next Action
    */
   rematch() {
     audio.play('UI_CLICK');
-    this.startMatchmaking();
+    if (this.isTournamentMatch) {
+      window.dispatchEvent(new CustomEvent('rps:navigate', { detail: { page: 'tournaments' } }));
+    } else {
+      this.startMatchmaking();
+    }
   }
 
   _renderOpponentInfo() {
@@ -307,7 +363,7 @@ class GameController {
     if (playerMetaEl) {
       playerMetaEl.innerHTML = `
         <span class="streak-tag">🔥 ${p.currentStreak} STREAK</span>
-        <span class="rank-badge-sm">${p.rank}</span>
+        <span class="rank-badge-sm">${p.rankTier}</span>
       `;
     }
   }
