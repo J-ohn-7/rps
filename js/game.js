@@ -1,7 +1,7 @@
 /**
  * RPS - Core Game Controller & Match State Machine
- * Orchestrates Mode Selection -> Matchmaking Queue -> 10s Selection Countdown -> Choice Lock -> Clash -> Result.
- * Uses battleEngine for tactical bot opponent moves and stores results in Supabase.
+ * Orchestrates Practice Free Play Mode vs Training AI (0 coins, 0 ELO)
+ * and routes Competitive Modes (Coin Duels, Live Tournaments) to GameWorkerService.
  */
 
 import { CONFIG } from './config.js';
@@ -9,6 +9,7 @@ import { store } from './state.js';
 import { audio } from './audio.js';
 import { vfx } from './vfx.js';
 import { battleEngine } from './battleEngine.js';
+import { GameWorker } from './services/gameWorker.js';
 
 class GameController {
   constructor() {
@@ -19,7 +20,7 @@ class GameController {
     this.countdownTimer = null;
     this.timeLeft = 10;
     this.isResolving = false;
-    this.gameMode = 'free'; // 'free' | 'coins' | 'tournament'
+    this.gameMode = 'free'; // 'free' (practice) | 'coins' (worker) | 'tournament' (worker)
     this.tournamentId = null;
   }
 
@@ -38,70 +39,63 @@ class GameController {
   }
 
   /**
-   * Starts Free Play Mode (0 Coins, ELO Rating active)
+   * Starts Free Play Mode (Practice vs Local Training AI, 0 Coins, 0 ELO)
    */
   startFreePlay() {
     this.gameMode = 'free';
     this.tournamentId = null;
     audio.play('UI_CLICK');
-    this.startMatchmaking();
+    this.startPracticeMatchmaking();
   }
 
   /**
-   * Starts RPS Coins Stakes Match (50 RPS Entry)
+   * Starts RPS Coins Stakes Match (Requires Worker Matchmaking Server)
    */
-  startCoinMatch() {
+  async startCoinMatch() {
+    audio.play('UI_CLICK');
     const p = store.getState().player;
+    if (!p) {
+      alert('Authentication required to enter Coin Duels.');
+      return;
+    }
+
     if (p.rpsCoins < CONFIG.GAME_MODES.COINS.entryFee) {
       alert(`Insufficient RPS Coins. A Coin Duel requires ${CONFIG.GAME_MODES.COINS.entryFee} RPS Coins.`);
       return;
     }
 
-    this.gameMode = 'coins';
-    this.tournamentId = null;
-    audio.play('UI_CLICK');
-    this.startMatchmaking();
+    // Connect to GameWorker
+    const workerRes = await GameWorker.joinQueue('coins');
+    if (!workerRes.success) {
+      alert(`⚡ COMPETITIVE SERVER STATUS:\n\n${workerRes.message}`);
+    }
   }
 
   /**
-   * Starts a Specific Tournament Match
+   * Starts a Specific Tournament Match (Requires Worker Tournament Server)
    */
-  startTournamentMatch(tournId, opponentName, roundNumber) {
-    this.gameMode = 'tournament';
-    this.tournamentId = tournId;
+  async startTournamentMatch(tournId, opponentName, roundNumber) {
     audio.play('UI_CLICK');
-
-    this._toggleView('matchmaking');
-    const roundTitles = { 1: 'QUARTERFINALS', 2: 'SEMIFINALS', 3: 'GRAND FINALS' };
-    const roundTitle = roundTitles[roundNumber] || `ROUND ${roundNumber}`;
-    this._setMatchmakingStatus(`TOURNAMENT: ${roundTitle}`, `Loading match against ${opponentName}...`);
-
-    battleEngine.findMatch(store.getState().player, 'tournament', opponentName, tournId)
-      .then(matchData => this._handleMatchFound(matchData))
-      .catch(err => console.error('Tournament match start error:', err));
+    const workerRes = await GameWorker.getTournamentState(tournId);
+    if (!workerRes.success) {
+      alert(`🏆 TOURNAMENT SERVER STATUS:\n\n${workerRes.message}`);
+    }
   }
 
   /**
-   * Begins Matchmaking Queue
+   * Begins Practice Matchmaking Queue for Free Play
    */
-  async startMatchmaking() {
+  async startPracticeMatchmaking() {
     this.resetState();
     this._toggleView('matchmaking');
 
-    const modeTitles = {
-      free: { title: 'FREE PLAY: MATCHMAKING', desc: 'Finding a competitive challenger in your rank tier...' },
-      coins: { title: 'COIN DUEL: MATCHMAKING', desc: 'Stakes: 50 RPS Coins • Winner takes 100 RPS Coins' },
-      tournament: { title: 'TOURNAMENT MATCHMAKING', desc: 'Loading bracket match session...' }
-    };
-
-    const info = modeTitles[this.gameMode] || modeTitles.free;
-    this._setMatchmakingStatus(info.title, info.desc);
+    this._setMatchmakingStatus('FREE PLAY: PRACTICE ARENA', 'Connecting to training simulation AI...');
 
     try {
-      const matchData = await battleEngine.findMatch(store.getState().player, this.gameMode);
+      const matchData = await battleEngine.findPracticeMatch(store.getState().player);
       this._handleMatchFound(matchData);
     } catch (err) {
-      console.error('Matchmaking error:', err);
+      console.error('Practice match error:', err);
     }
   }
 
@@ -166,7 +160,7 @@ class GameController {
   _updateCountdownDisplay(seconds) {
     const numEl = document.getElementById('countdown-num');
     const barEl = document.getElementById('countdown-circle-bar');
-    
+
     if (numEl) {
       numEl.textContent = seconds;
       if (seconds <= 3) {
@@ -218,15 +212,15 @@ class GameController {
 
     try {
       this.isResolving = true;
-      const serverResult = await battleEngine.submitChoice(this.currentMatchId, choice);
-      
+      const practiceResult = await battleEngine.submitChoice(this.currentMatchId, choice);
+
       // Trigger clash sequence
       setTimeout(() => {
-        this.triggerClashSequence(serverResult);
+        this.triggerClashSequence(practiceResult);
       }, 400);
 
     } catch (err) {
-      console.error('Resolution error:', err);
+      console.error('Practice resolution error:', err);
     }
   }
 
@@ -249,17 +243,17 @@ class GameController {
   /**
    * Dramatic Clash Animation
    */
-  triggerClashSequence(serverResult) {
+  triggerClashSequence(matchResult) {
     const selectionArea = document.getElementById('choice-selection-area');
     const clashStage = document.getElementById('battle-clash-stage');
     const waitBanner = document.getElementById('waiting-opponent-banner');
-    
+
     if (selectionArea) selectionArea.style.display = 'none';
     if (waitBanner) waitBanner.classList.remove('active');
     if (clashStage) clashStage.classList.add('active');
 
-    this._setClashFighterIcon('player-clash-icon', serverResult.playerChoice);
-    this._setClashFighterIcon('opponent-clash-icon', serverResult.opponentChoice);
+    this._setClashFighterIcon('player-clash-icon', matchResult.playerChoice);
+    this._setClashFighterIcon('opponent-clash-icon', matchResult.opponentChoice);
 
     const playerNode = document.getElementById('clash-fighter-player');
     const opponentNode = document.getElementById('clash-fighter-opponent');
@@ -272,13 +266,13 @@ class GameController {
     setTimeout(() => {
       audio.play('CLASH_IMPACT');
       vfx.flash('rgba(0, 240, 255, 0.35)', 120);
-      
+
       const clashBox = clashStage.getBoundingClientRect();
       vfx.spawnClashSparks(clashBox.left + clashBox.width / 2, clashBox.top + clashBox.height / 2);
       vfx.triggerGlitch('.clash-vs-text', 450);
 
       setTimeout(() => {
-        this.showResult(serverResult);
+        this.showResult(matchResult);
       }, 900);
 
     }, 650);
@@ -298,9 +292,9 @@ class GameController {
   }
 
   /**
-   * Displays Final Outcome & Updates State via Supabase
+   * Displays Outcome for Practice Match
    */
-  showResult(serverResult) {
+  showResult(matchResult) {
     const clashStage = document.getElementById('battle-clash-stage');
     const resultSeq = document.getElementById('result-sequence-container');
 
@@ -314,73 +308,52 @@ class GameController {
     const rematchBtn = document.getElementById('rematch-btn');
 
     if (headlineEl) {
-      headlineEl.textContent = serverResult.result;
-      headlineEl.className = 'result-headline ' + serverResult.result.toLowerCase();
+      headlineEl.textContent = matchResult.result;
+      headlineEl.className = 'result-headline ' + matchResult.result.toLowerCase();
     }
 
-    if (expEl) expEl.textContent = serverResult.explanation;
+    if (expEl) expEl.textContent = matchResult.explanation;
 
     if (rpsDeltaEl) {
-      const delta = serverResult.rpsCoinsDelta;
-      if (this.gameMode === 'free') {
-        rpsDeltaEl.textContent = 'FREE (0 RPS)';
-        rpsDeltaEl.className = 'reward-item-val cyan';
-      } else {
-        rpsDeltaEl.textContent = (delta >= 0 ? '+' : '') + delta + ' RPS';
-        rpsDeltaEl.className = 'reward-item-val ' + (delta > 0 ? 'green' : (delta < 0 ? 'crimson' : 'amber'));
-      }
+      rpsDeltaEl.textContent = 'PRACTICE (0 RPS)';
+      rpsDeltaEl.className = 'reward-item-val cyan';
     }
 
     if (eloDeltaEl) {
-      const eloD = serverResult.result === 'VICTORY' ? `+${CONFIG.GAMEPLAY.WIN_ELO_DELTA}` : (serverResult.result === 'DEFEAT' ? `-${CONFIG.GAMEPLAY.LOSS_ELO_DELTA}` : '+0');
-      eloDeltaEl.textContent = `${eloD} ELO`;
-      eloDeltaEl.className = 'reward-item-val ' + (serverResult.result === 'VICTORY' ? 'cyan' : (serverResult.result === 'DEFEAT' ? 'crimson' : 'amber'));
+      eloDeltaEl.textContent = '+0 ELO (PRACTICE)';
+      eloDeltaEl.className = 'reward-item-val cyan';
     }
 
     if (rematchBtn) {
-      if (this.gameMode === 'tournament') {
-        rematchBtn.textContent = '🏆 VIEW BRACKET';
-      } else {
-        rematchBtn.textContent = '⚔️ REMATCH [SPACE]';
-      }
+      rematchBtn.textContent = '⚔️ PRACTICE AGAIN [SPACE]';
     }
 
     // Audio & Particles based on outcome
-    if (serverResult.result === 'VICTORY') {
+    if (matchResult.result === 'VICTORY') {
       audio.play('VICTORY');
       vfx.spawnVictoryConfetti();
-    } else if (serverResult.result === 'DEFEAT') {
+    } else if (matchResult.result === 'DEFEAT') {
       audio.play('DEFEAT');
       vfx.spawnDefeatEmbers();
     } else {
       audio.play('SELECTION');
     }
 
-    // Record Match Result into Store and Supabase
-    store.recordMatchResult(
-      serverResult.result,
+    // Log practice match locally without corrupting competitive ELO/Coins
+    store.recordPracticeMatch(
+      matchResult.result,
       this.opponent.name,
-      this.opponent.avatar || '🤖',
-      serverResult.playerChoice,
-      serverResult.opponentChoice,
-      serverResult.rpsCoinsDelta,
-      serverResult.eloDelta,
-      this.gameMode,
-      this.gameMode === 'tournament',
-      this.tournamentId
+      matchResult.playerChoice,
+      matchResult.opponentChoice
     );
   }
 
   /**
-   * Rematch Action (Continues in same mode)
+   * Rematch Action
    */
   rematch() {
     audio.play('UI_CLICK');
-    if (this.gameMode === 'tournament') {
-      window.dispatchEvent(new CustomEvent('rps:navigate', { detail: { page: 'tournaments' } }));
-    } else {
-      this.startMatchmaking();
-    }
+    this.startPracticeMatchmaking();
   }
 
   _renderOpponentInfo() {
@@ -393,7 +366,7 @@ class GameController {
     if (avatarEl) avatarEl.textContent = this.opponent.avatar;
     if (metaEl) {
       metaEl.innerHTML = `
-        <span class="streak-tag">🔥 ${this.opponent.streak} STREAK</span>
+        <span class="streak-tag">🤖 PRACTICE AI</span>
         <span class="rank-badge-sm">${this.opponent.rank}</span>
       `;
     }
@@ -403,12 +376,12 @@ class GameController {
     const playerMetaEl = document.getElementById('arena-player-meta');
     const p = store.getState().player;
 
-    if (playerNameEl) playerNameEl.textContent = p.username;
-    if (playerAvatarEl) playerAvatarEl.textContent = p.avatar;
+    if (playerNameEl) playerNameEl.textContent = p?.username || 'Challenger';
+    if (playerAvatarEl) playerAvatarEl.textContent = p?.avatar || '⚡';
     if (playerMetaEl) {
       playerMetaEl.innerHTML = `
-        <span class="streak-tag">🔥 ${p.currentStreak} STREAK</span>
-        <span class="rank-badge-sm">${p.rankTier}</span>
+        <span class="streak-tag">🔥 ${p?.currentStreak || 0} STREAK</span>
+        <span class="rank-badge-sm">${p?.rankTier || 'Platinum II'}</span>
       `;
     }
   }

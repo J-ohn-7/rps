@@ -1,17 +1,16 @@
 /**
- * RPS - Supabase Client & Real Authentication Adapter
- * Connects the frontend to Supabase Auth and PostgreSQL database.
- * Supports email/password authentication, persistent sessions, password recovery,
- * and profile auto-provisioning linked directly to auth.users.id.
+ * RPS - Supabase Client & Authentication / Database Adapter
+ * Authoritative integration with Supabase Auth (email/password) and PostgreSQL database.
+ * No fake development authentication or simulated persistence fallbacks.
  */
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { CONFIG } from './config.js';
 
 const SUPABASE_URL = CONFIG.SUPABASE.URL;
-const SUPABASE_PUBLISHABLE_KEY = CONFIG.SUPABASE.ANON_KEY;
+const SUPABASE_ANON_KEY = CONFIG.SUPABASE.ANON_KEY;
 
-export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
@@ -21,140 +20,72 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
 });
 
 // ============================================================================
-// SUPABASE AUTHENTICATION API
+// SUPABASE AUTHENTICATION API (AUTHORITATIVE)
 // ============================================================================
 
-const LOCAL_USER_KEY = 'rps_auth_user';
-
 /**
- * Signs up a new user with email and password
- * (Temporarily bypasses email verification waiting so new users enter immediately)
+ * Signs up a new user with email and password via Supabase Auth
  */
 export async function signUp({ email, password, username, avatar = '⚡' }) {
   const cleanUsername = username?.trim() || email.split('@')[0];
-  let userData = null;
-  let sessionData = null;
 
-  try {
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          username: cleanUsername,
-          avatar
-        }
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: {
+      data: {
+        username: cleanUsername,
+        avatar
       }
-    });
-
-    if (error) {
-      // If user already registered or rate limited during dev testing, handle gracefully
-      if (error.message && error.message.toLowerCase().includes('already registered')) {
-        return await signIn({ email, password });
-      }
-      throw error;
     }
+  });
 
-    userData = data.user;
-    sessionData = data.session;
-  } catch (err) {
-    // If Supabase Auth email rate limit (429) hit in local dev, provision fallback dev user
-    if (err.status === 429 || err.message?.includes('429') || err.message?.includes('rate limit')) {
-      const devId = 'dev_' + btoa(email).replace(/[^a-zA-Z0-9]/g, '').slice(0, 24);
-      userData = {
-        id: devId,
-        email,
-        user_metadata: { username: cleanUsername, avatar }
-      };
-    } else {
-      console.error('Supabase signup error:', err);
-      throw err;
-    }
+  if (error) {
+    console.error('Supabase Auth signup failed:', error);
+    throw error;
   }
 
-  // Provision player profile immediately in Supabase database
-  if (userData) {
-    await ensurePlayer(userData, { username: cleanUsername, avatar });
-    try {
-      localStorage.setItem(LOCAL_USER_KEY, JSON.stringify(userData));
-    } catch (e) {}
-
-    // Guarantee active session return so client proceeds without waiting for email confirmation
-    if (!sessionData) {
-      sessionData = { user: userData, access_token: 'dev_instant_session' };
-    }
+  if (data.user) {
+    await ensurePlayer(data.user, { username: cleanUsername, avatar });
   }
 
-  return { user: userData, session: sessionData };
+  return data;
 }
 
 /**
- * Signs in an existing user with email and password
+ * Signs in an existing user with email and password via Supabase Auth
  */
 export async function signIn({ email, password }) {
-  try {
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password
-    });
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email,
+    password
+  });
 
-    if (error) {
-      // If email confirmation is required by Supabase Auth server, bypass for dev testing
-      if (error.message && error.message.toLowerCase().includes('email not confirmed')) {
-        const { data: existingPlayer } = await supabase
-          .from('players')
-          .select('*')
-          .or(`player_key.eq.${email},username.eq.${email.split('@')[0]}`)
-          .maybeSingle();
-
-        const userId = existingPlayer?.id || 'dev_' + btoa(email).replace(/[^a-zA-Z0-9]/g, '').slice(0, 24);
-        const devUser = {
-          id: userId,
-          email,
-          user_metadata: {
-            username: existingPlayer?.username || email.split('@')[0],
-            avatar: existingPlayer?.avatar || '⚡'
-          }
-        };
-        await ensurePlayer(devUser);
-        localStorage.setItem(LOCAL_USER_KEY, JSON.stringify(devUser));
-        return { user: devUser, session: { user: devUser } };
-      }
-
-      console.error('Supabase signin error:', error);
-      throw error;
-    }
-
-    if (data.user) {
-      await ensurePlayer(data.user);
-      try {
-        localStorage.setItem(LOCAL_USER_KEY, JSON.stringify(data.user));
-      } catch (e) {}
-    }
-
-    return data;
-  } catch (err) {
-    console.error('Supabase signin failed:', err);
-    throw err;
+  if (error) {
+    console.error('Supabase Auth signin failed:', error);
+    throw error;
   }
+
+  if (data.user) {
+    await ensurePlayer(data.user);
+  }
+
+  return data;
 }
 
 /**
- * Signs out current user and clears session
+ * Signs out current user from Supabase Auth
  */
 export async function signOut() {
-  try {
-    await supabase.auth.signOut();
-  } catch (e) {
-    console.warn('Signout warning:', e);
+  const { error } = await supabase.auth.signOut();
+  if (error) {
+    console.error('Supabase Auth signout failed:', error);
+    throw error;
   }
-  try {
-    localStorage.removeItem(LOCAL_USER_KEY);
-  } catch (e) {}
 }
 
 /**
- * Sends a password reset recovery email
+ * Sends a password reset recovery email via Supabase Auth
  */
 export async function sendPasswordResetEmail(email) {
   const { data, error } = await supabase.auth.resetPasswordForEmail(email, {
@@ -169,7 +100,7 @@ export async function sendPasswordResetEmail(email) {
 }
 
 /**
- * Updates password for an authenticated/recovery user
+ * Updates password for an authenticated session via Supabase Auth
  */
 export async function updatePassword(newPassword) {
   const { data, error } = await supabase.auth.updateUser({
@@ -184,52 +115,27 @@ export async function updatePassword(newPassword) {
 }
 
 /**
- * Retrieves the current authenticated session
+ * Retrieves the current authenticated session from Supabase
  */
 export async function getSession() {
-  try {
-    const { data, error } = await supabase.auth.getSession();
-    if (!error && data?.session?.user) {
-      return data.session;
-    }
-  } catch (e) {}
-
-  // Check persisted dev user session
-  try {
-    const saved = localStorage.getItem(LOCAL_USER_KEY);
-    if (saved) {
-      const user = JSON.parse(saved);
-      if (user && user.id) {
-        return { user, access_token: 'dev_instant_session' };
-      }
-    }
-  } catch (e) {}
-
-  return null;
+  const { data, error } = await supabase.auth.getSession();
+  if (error || !data?.session?.user) {
+    return null;
+  }
+  return data.session;
 }
 
 /**
- * Retrieves the current authenticated user
+ * Retrieves the current authenticated user from Supabase
  */
 export async function getCurrentUser() {
-  try {
-    const { data, error } = await supabase.auth.getUser();
-    if (!error && data?.user) return data.user;
-  } catch (e) {}
-
-  try {
-    const saved = localStorage.getItem(LOCAL_USER_KEY);
-    if (saved) {
-      const user = JSON.parse(saved);
-      if (user && user.id) return user;
-    }
-  } catch (e) {}
-
-  return null;
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data?.user) return null;
+  return data.user;
 }
 
 /**
- * Subscribes to auth state changes (SIGNED_IN, SIGNED_OUT, PASSWORD_RECOVERY, etc.)
+ * Subscribes to Supabase Auth state changes
  */
 export function onAuthStateChange(callback) {
   return supabase.auth.onAuthStateChange((event, session) => {
@@ -243,14 +149,14 @@ export function onAuthStateChange(callback) {
 
 /**
  * Ensures player record exists in Supabase for the authenticated user.
- * Queries by players.user_id = auth.uid() and creates profile if missing.
+ * Queries by players.user_id = auth.uid() and provisions profile in database if missing.
  */
 export async function ensurePlayer(user, fallbackMeta = null) {
-  if (!user || !user.id) throw new Error('Valid authenticated user is required');
+  if (!user || !user.id) throw new Error('Authenticated Supabase user is required');
 
   const authUid = user.id;
 
-  // 1. Find player by user_id (matching auth.uid() under RLS)
+  // 1. Query player profile by user_id = auth.uid() under RLS
   const { data: existing, error: selectError } = await supabase
     .from('players')
     .select('*')
@@ -264,7 +170,7 @@ export async function ensurePlayer(user, fallbackMeta = null) {
 
   if (existing) return existing;
 
-  // 2. Fallback check for existing profile by id or player_key
+  // 2. Fallback check for existing profile by legacy player_key / id
   const { data: legacy } = await supabase
     .from('players')
     .select('*')
@@ -283,7 +189,7 @@ export async function ensurePlayer(user, fallbackMeta = null) {
     return legacy;
   }
 
-  // 3. Create profile if missing with user_id = auth.uid()
+  // 3. Create real player profile linked to auth.uid()
   const metadata = user.user_metadata || fallbackMeta || {};
   const cleanName = metadata.username || user.email?.split('@')[0] || 'CyberChallenger';
   const cleanAvatar = metadata.avatar || '⚡';
@@ -315,7 +221,7 @@ export async function ensurePlayer(user, fallbackMeta = null) {
     .single();
 
   if (error) {
-    console.error('Error creating player profile with user_id:', error);
+    console.error('Error creating player profile in Supabase:', error);
     throw error;
   }
 
@@ -358,10 +264,10 @@ export async function ensureSettings(playerId) {
 }
 
 /**
- * Loads the complete player bundle for an authenticated user.
+ * Loads the authoritative player bundle for an authenticated user.
  */
 export async function loadPlayerBundle(user) {
-  if (!user) throw new Error('User required for loading bundle');
+  if (!user) throw new Error('User required for loading player bundle');
 
   const player = await ensurePlayer(user);
   const settings = await ensureSettings(player.id);
@@ -394,29 +300,19 @@ export async function loadPlayerBundle(user) {
 }
 
 /**
- * Updates player profile fields in Supabase
+ * Updates user-owned profile fields (username, avatar) in Supabase.
+ * Authoritative statistics (coins, ELO, win/loss) are never modified by client updates.
  */
-export async function updatePlayer(playerId, updates) {
+export async function updateProfile(playerId, updates) {
   const mapped = {};
-  if (updates.username !== undefined) mapped.username = updates.username;
+  if (updates.username !== undefined) mapped.username = updates.username.trim();
   if (updates.avatar !== undefined) mapped.avatar = updates.avatar;
-  if (updates.rpsCoins !== undefined) mapped.rps_coins = updates.rpsCoins;
-  if (updates.eloRating !== undefined) mapped.elo_rating = updates.eloRating;
-  if (updates.rankTier !== undefined) mapped.rank_tier = updates.rankTier;
-  if (updates.wins !== undefined) mapped.wins = updates.wins;
-  if (updates.losses !== undefined) mapped.losses = updates.losses;
-  if (updates.draws !== undefined) mapped.draws = updates.draws;
-  if (updates.currentStreak !== undefined) mapped.current_streak = updates.currentStreak;
-  if (updates.bestStreak !== undefined) mapped.best_streak = updates.bestStreak;
-  if (updates.moveStats) {
-    if (updates.moveStats.rock !== undefined) mapped.rock_moves = updates.moveStats.rock;
-    if (updates.moveStats.paper !== undefined) mapped.paper_moves = updates.moveStats.paper;
-    if (updates.moveStats.scissors !== undefined) mapped.scissors_moves = updates.moveStats.scissors;
-  }
+
+  if (Object.keys(mapped).length === 0) return;
 
   const { error } = await supabase.from('players').update(mapped).eq('id', playerId);
   if (error) {
-    console.error('Error updating player:', error);
+    console.error('Error updating player profile in Supabase:', error);
     throw error;
   }
 }
@@ -436,13 +332,13 @@ export async function updateSettings(playerId, updates) {
 
   const { error } = await supabase.from('player_settings').update(mapped).eq('player_id', playerId);
   if (error) {
-    console.error('Error updating settings:', error);
+    console.error('Error updating settings in Supabase:', error);
     throw error;
   }
 }
 
 /**
- * Records match outcome atomically via the Supabase database RPC function
+ * Records match outcome authoritatively via the database RPC function
  */
 export async function recordMatchResult(payload, playerKey) {
   const { data, error } = await supabase.rpc('record_match_result', {
@@ -483,12 +379,12 @@ export async function claimDailyBonus(reward, playerKey) {
 }
 
 /**
- * Joins a tournament via database RPC
+ * Registers for a tournament via database RPC
  */
 export async function joinTournament(tournamentId, playerKey) {
   const { data, error } = await supabase.rpc('join_tournament', {
-    p_player_key: playerKey,
-    p_tournament_id: tournamentId
+    p_tournament_id: tournamentId,
+    p_player_key: playerKey
   });
 
   if (error) {
@@ -499,43 +395,34 @@ export async function joinTournament(tournamentId, playerKey) {
 }
 
 /**
- * Fetches dynamic global leaderboard from the Supabase view
+ * Fetches dynamic global leaderboard from Supabase view
  */
 export async function fetchLeaderboard() {
-  const { data, error } = await supabase.from('leaderboard').select('*').order('rank', { ascending: true });
+  const { data, error } = await supabase
+    .from('leaderboard')
+    .select('*');
+
   if (error) {
-    console.error('Error fetching leaderboard:', error);
+    console.error('Error querying leaderboard from Supabase:', error);
     throw error;
   }
   return data || [];
 }
 
 /**
- * Fetches all tournaments from Supabase
- */
-export async function fetchTournaments() {
-  const { data, error } = await supabase.from('tournaments').select('*').order('created_at', { ascending: true });
-  if (error) {
-    console.error('Error fetching tournaments:', error);
-    throw error;
-  }
-  return data || [];
-}
-
-/**
- * Syncs achievements evaluation in Supabase
+ * Evaluates and syncs achievements via database RPC
  */
 export async function syncAchievements(playerKey) {
   const { data, error } = await supabase.rpc('sync_achievements', { p_player_key: playerKey });
   if (error) {
-    console.warn('sync_achievements RPC warning:', error);
+    console.warn('sync_achievements RPC error:', error);
     return [];
   }
   return data || [];
 }
 
 /**
- * Claims an achievement reward via database RPC
+ * Claims an achievement via database RPC
  */
 export async function claimAchievement(achievementId, playerKey) {
   const { data, error } = await supabase.rpc('claim_achievement', {
@@ -544,40 +431,19 @@ export async function claimAchievement(achievementId, playerKey) {
   });
 
   if (error) {
-    console.error('Error claiming achievement:', error);
+    console.error('Error in claim_achievement RPC:', error);
     throw error;
   }
   return data;
 }
 
 /**
- * Syncs tournament bracket/placement state to Supabase
- */
-export async function syncTournamentState(payload, playerKey) {
-  const { data, error } = await supabase.rpc('sync_tournament_state', {
-    p_player_key: playerKey,
-    p_tournament_id: payload.tournamentId,
-    p_status: payload.status,
-    p_current_round: payload.currentRound,
-    p_bracket: payload.bracket,
-    p_winner: payload.winner || null,
-    p_placement: payload.placement || null,
-    p_winnings: payload.winnings || 0
-  });
-
-  if (error) {
-    console.warn('sync_tournament_state RPC warning:', error);
-  }
-  return data;
-}
-
-/**
- * Resets player data in Supabase
+ * Resets player profile combat stats in Supabase
  */
 export async function resetPlayer(playerKey) {
   const { data, error } = await supabase.rpc('reset_player', { p_player_key: playerKey });
   if (error) {
-    console.error('Error resetting player:', error);
+    console.error('Error in reset_player RPC:', error);
     throw error;
   }
   return data;

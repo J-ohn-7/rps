@@ -35,7 +35,7 @@ export const CONFIG = {
     LOSS_ELO_DELTA: 15,
     DRAW_ELO_DELTA: 0,
     MATCHMAKING_MIN_DELAY_MS: 300,
-    MATCHMAKING_MAX_DELAY_MS: 800,
+    MATCHMAKING_MAX_DELAY_MS: 600,
     DAILY_BONUS_COINS: 250,
     DAILY_BONUS_INTERVAL_MS: 24 * 60 * 60 * 1000 // 24 Hours
   },
@@ -44,36 +44,36 @@ export const CONFIG = {
   GAME_MODES: {
     FREE: {
       id: 'free',
-      name: 'FREE PLAY',
-      badge: 'CASUAL',
-      description: 'Quick match with 0 coin stakes. Perfect for practicing and building ELO.',
+      name: 'FREE PLAY (PRACTICE)',
+      badge: 'PRACTICE',
+      description: 'Local practice match vs AI bot. 0 coin stakes, no competitive ELO changes.',
       entryFee: 0,
       winReward: 0,
       lossPenalty: 0,
       drawReward: 0,
-      eloActive: true
+      isPractice: true
     },
     COINS: {
       id: 'coins',
       name: 'RPS COIN DUEL',
-      badge: 'STAKES MATCH',
-      description: 'Wager 50 RPS Coins in intense 1v1 combat. Winner takes 100 RPS Coins!',
+      badge: 'COMPETITIVE',
+      description: 'Wager 50 RPS Coins in 1v1 combat against real duelists (Worker Matchmaking).',
       entryFee: 50,
       winReward: 100,
       lossPenalty: 50,
       drawReward: 10,
-      eloActive: true
+      isPractice: false
     },
     TOURNAMENT: {
       id: 'tournament',
       name: 'TOURNAMENT MATCH',
       badge: 'COMPETITIVE',
-      description: '8-player knockout bracket with grand prize pools.',
+      description: '8-player knockout bracket event (Worker Tournament Server).',
       entryFee: 0,
       winReward: 0,
       lossPenalty: 0,
       drawReward: 0,
-      eloActive: true
+      isPractice: false
     }
   },
 
@@ -178,64 +178,11 @@ export const CONFIG = {
     }
   ],
 
-  DEFAULT_TOURNAMENTS: [
-    {
-      id: 'tourn_cyber_clash',
-      name: 'CYBER CLASH #01',
-      format: '8-Player Single Elimination',
-      maxPlayers: 8,
-      entryFee: 100,
-      prizePool: 650,
-      status: 'OPEN',
-      startTimeText: 'Starts in 12m',
-      isFeatured: true,
-      registered: false,
-      currentRound: 1,
-      bracket: null,
-      winner: null
-    },
-    {
-      id: 'tourn_neon_masters',
-      name: 'NEON OPEN MASTERS',
-      format: '8-Player Single Elimination',
-      maxPlayers: 8,
-      entryFee: 250,
-      prizePool: 1800,
-      status: 'OPEN',
-      startTimeText: 'Starts in 45m',
-      isFeatured: false,
-      registered: false,
-      currentRound: 1,
-      bracket: null,
-      winner: null
-    },
-    {
-      id: 'tourn_grand_apex',
-      name: 'GRAND APEX SHOWDOWN',
-      format: '8-Player Single Elimination',
-      maxPlayers: 8,
-      entryFee: 500,
-      prizePool: 3600,
-      status: 'OPEN',
-      startTimeText: 'Starts in 2h 15m',
-      isFeatured: false,
-      registered: false,
-      currentRound: 1,
-      bracket: null,
-      winner: null
-    }
-  ],
-
-  BOT_PROFILES: [
-    { name: 'GlitchReaper', avatar: '💀', rank: 'Challenger', elo: 2350, streak: 9, winRate: 88, playstyle: 'COUNTER' },
-    { name: 'ZeroLag', avatar: '🌐', rank: 'Grandmaster', elo: 2180, streak: 12, winRate: 82, playstyle: 'AGGRESSIVE' },
-    { name: 'NeonValkyrie', avatar: '🦅', rank: 'Master', elo: 1920, streak: 7, winRate: 75, playstyle: 'PATTERN' },
-    { name: 'CyberSamurai', avatar: '🗡️', rank: 'Diamond I', elo: 1740, streak: 4, winRate: 68, playstyle: 'DEFENSIVE' },
-    { name: 'HyperNova', avatar: '🔥', rank: 'Diamond I', elo: 1650, streak: 5, winRate: 64, playstyle: 'AGGRESSIVE' },
-    { name: 'KryptonX', avatar: '☣️', rank: 'Platinum II', elo: 1480, streak: 2, winRate: 58, playstyle: 'COUNTER' },
-    { name: 'PixelGhost', avatar: '👾', rank: 'Platinum II', elo: 1420, streak: 3, winRate: 54, playstyle: 'PATTERN' },
-    { name: 'ShadowByte', avatar: '🐍', rank: 'Gold I', elo: 1310, streak: 1, winRate: 50, playstyle: 'DEFENSIVE' },
-    { name: 'AegisGuard', avatar: '🛡️', rank: 'Gold I', elo: 1250, streak: 2, winRate: 48, playstyle: 'COUNTER' },
-    { name: 'VoidWalker', avatar: '🔮', rank: 'Silver I', elo: 1120, streak: 0, winRate: 42, playstyle: 'AGGRESSIVE' }
+  // AI Practice Bot Opponents (Used strictly for local Free Play warm-up mode)
+  PRACTICE_BOTS: [
+    { name: 'TrainingBot_Alpha', avatar: '🤖', rank: 'Practice AI', elo: 1200, streak: 0, playstyle: 'COUNTER' },
+    { name: 'TrainingBot_Beta', avatar: '👾', rank: 'Practice AI', elo: 1350, streak: 1, playstyle: 'AGGRESSIVE' },
+    { name: 'TrainingBot_Gamma', avatar: '🛡️', rank: 'Practice AI', elo: 1450, streak: 0, playstyle: 'DEFENSIVE' },
+    { name: 'TrainingBot_Delta', avatar: '⚡', rank: 'Practice AI', elo: 1550, streak: 2, playstyle: 'PATTERN' }
   ]
 };

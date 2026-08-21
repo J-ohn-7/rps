@@ -1,12 +1,13 @@
 /**
- * RPS - Client Tactical Battle Engine & Bot Opponent Simulation
- * Handles local match timing, AI tactical move selection, and clash resolution.
- * All persistent outcomes, coin adjustments, and rating changes are written authoritatively to Supabase.
+ * RPS - Local Practice Battle Engine (Free Play Only)
+ * Used exclusively for offline practice duels vs local training AI bots.
+ * Generates 0 competitive ELO and 0 competitive coin rewards.
+ * Competitive match execution is handled by Cloudflare Workers (GameWorkerService).
  */
 
 import { CONFIG } from './config.js';
 
-class BattleEngine {
+class PracticeBattleEngine {
   constructor() {
     this.activeMatches = new Map();
   }
@@ -17,37 +18,24 @@ class BattleEngine {
   }
 
   /**
-   * Finds an opponent based on player ELO or custom name for tournaments
+   * Finds a practice training bot for Free Play
    */
-  async findMatch(playerData, gameMode = 'free', customOpponentName = null, tournId = null) {
+  async findPracticeMatch(playerData) {
     await this.delay(CONFIG.GAMEPLAY.MATCHMAKING_MIN_DELAY_MS, CONFIG.GAMEPLAY.MATCHMAKING_MAX_DELAY_MS);
 
-    let opponent;
-    if (customOpponentName) {
-      opponent = CONFIG.BOT_PROFILES.find(b => b.name === customOpponentName) || {
-        name: customOpponentName,
-        avatar: '🤖',
-        rank: 'Diamond I',
-        elo: 1600,
-        streak: 3,
-        winRate: 60,
-        playstyle: 'UNPREDICTABLE'
-      };
-    } else {
-      const playerElo = playerData?.eloRating || 1400;
-      const sorted = [...CONFIG.BOT_PROFILES].sort((a, b) => Math.abs(a.elo - playerElo) - Math.abs(b.elo - playerElo));
-      const pool = sorted.slice(0, 4);
-      opponent = { ...pool[Math.floor(Math.random() * pool.length)] };
-    }
+    const botPool = CONFIG.PRACTICE_BOTS || [
+      { name: 'TrainingBot_Alpha', avatar: '🤖', rank: 'Practice AI', elo: 1200, streak: 0, playstyle: 'COUNTER' }
+    ];
 
-    const matchId = 'match_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
+    const opponent = { ...botPool[Math.floor(Math.random() * botPool.length)] };
+    const matchId = 'practice_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
 
     const session = {
       matchId,
       opponent,
       playerData,
-      gameMode,
-      tournId,
+      gameMode: 'free',
+      isPractice: true,
       startTime: Date.now(),
       status: 'AWAITING_CHOICES'
     };
@@ -58,61 +46,47 @@ class BattleEngine {
       success: true,
       matchId,
       opponent,
-      gameMode,
-      tournId,
+      gameMode: 'free',
+      isPractice: true,
       serverTimestamp: Date.now()
     };
   }
 
   /**
-   * Evaluates clash between player choice and AI opponent choice
+   * Evaluates practice clash between player choice and training AI choice
    */
   async submitChoice(matchId, playerChoice) {
-    await this.delay(200, 450);
+    await this.delay(200, 400);
 
     const session = this.activeMatches.get(matchId);
     if (!session) {
-      throw new Error('Match session expired or invalid');
+      throw new Error('Practice match session expired or invalid');
     }
 
     const opponent = session.opponent;
     const opponentChoice = this._determineBotMove(opponent.playstyle, playerChoice);
 
-    // Compute Result
+    // Compute Result (Practice: 0 coins, 0 ELO)
     let result = 'DRAW';
-    let eloDelta = CONFIG.GAMEPLAY.DRAW_ELO_DELTA;
-    let rpsCoinsDelta = 0;
+    const eloDelta = 0;
+    const rpsCoinsDelta = 0;
 
     if (playerChoice === opponentChoice) {
       result = 'DRAW';
-      eloDelta = CONFIG.GAMEPLAY.DRAW_ELO_DELTA;
-      if (session.gameMode === 'coins') {
-        rpsCoinsDelta = CONFIG.GAME_MODES.COINS.drawReward;
-      }
     } else if (
       (playerChoice === 'rock' && opponentChoice === 'scissors') ||
       (playerChoice === 'paper' && opponentChoice === 'rock') ||
       (playerChoice === 'scissors' && opponentChoice === 'paper')
     ) {
       result = 'VICTORY';
-      eloDelta = CONFIG.GAMEPLAY.WIN_ELO_DELTA;
-      if (session.gameMode === 'coins') {
-        rpsCoinsDelta = CONFIG.GAME_MODES.COINS.winReward;
-      }
     } else {
       result = 'DEFEAT';
-      eloDelta = -CONFIG.GAMEPLAY.LOSS_ELO_DELTA;
-      if (session.gameMode === 'coins') {
-        rpsCoinsDelta = -CONFIG.GAME_MODES.COINS.lossPenalty;
-      }
     }
 
     session.status = 'RESOLVED';
     session.result = result;
     session.playerChoice = playerChoice;
     session.opponentChoice = opponentChoice;
-    session.rpsCoinsDelta = rpsCoinsDelta;
-    session.eloDelta = eloDelta;
 
     return {
       success: true,
@@ -120,10 +94,10 @@ class BattleEngine {
       playerChoice,
       opponentChoice,
       result,
-      rpsCoinsDelta,
-      eloDelta,
-      gameMode: session.gameMode,
-      tournId: session.tournId,
+      rpsCoinsDelta: 0,
+      eloDelta: 0,
+      gameMode: 'free',
+      isPractice: true,
       explanation: this._getExplanation(playerChoice, opponentChoice, result)
     };
   }
@@ -176,4 +150,4 @@ class BattleEngine {
   }
 }
 
-export const battleEngine = new BattleEngine();
+export const battleEngine = new PracticeBattleEngine();

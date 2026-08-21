@@ -365,7 +365,7 @@ class UIController {
   }
 
   // ==========================================================================
-  // STATE RENDERING ENGINE
+  // STATE RENDERING ENGINE (AUTHORITATIVE)
   // ==========================================================================
 
   render(state) {
@@ -389,9 +389,9 @@ class UIController {
       }
     }
 
-    if (hudCoin) hudCoin.textContent = isAuth ? p.rpsCoins.toLocaleString() : '1,250';
-    if (hudAvatar) hudAvatar.textContent = isAuth ? p.avatar : '⚡';
-    if (hudRank) hudRank.textContent = isAuth ? p.rankTier : 'Guest';
+    if (hudCoin) hudCoin.textContent = isAuth && p ? p.rpsCoins.toLocaleString() : '0';
+    if (hudAvatar) hudAvatar.textContent = isAuth && p ? p.avatar : '⚡';
+    if (hudRank) hudRank.textContent = isAuth && p ? p.rankTier : 'Guest';
 
     // 2. Home Page Hero Elements
     const homeAvatar = document.getElementById('home-status-avatar');
@@ -405,33 +405,38 @@ class UIController {
     const homeStatWins = document.getElementById('home-stat-wins');
     const homeStatCoins = document.getElementById('home-stat-coins');
 
-    if (homeAvatar) homeAvatar.textContent = isAuth ? p.avatar : '⚡';
-    if (homeName) homeName.textContent = isAuth ? p.username : 'CyberDuelist (Guest)';
-    if (homeRank) homeRank.textContent = isAuth ? p.rankTier : 'Unranked';
-    if (homeStreak) homeStreak.textContent = isAuth ? `🔥 ${p.currentStreak} WIN STREAK` : '🔥 PUBLIC ARENA';
-    if (homeElo) homeElo.textContent = isAuth ? `${p.eloRating} ELO` : '1450 ELO';
-    if (homeStatCoins) homeStatCoins.textContent = isAuth ? p.rpsCoins.toLocaleString() : '1,250';
+    if (homeAvatar) homeAvatar.textContent = isAuth && p ? p.avatar : '⚡';
+    if (homeName) homeName.textContent = isAuth && p ? p.username : 'Guest Duelist';
+    if (homeRank) homeRank.textContent = isAuth && p ? p.rankTier : 'Unranked';
+    if (homeStreak) homeStreak.textContent = isAuth && p ? `🔥 ${p.currentStreak} WIN STREAK` : '🔥 PUBLIC ARENA';
+    if (homeElo) homeElo.textContent = isAuth && p ? `${p.eloRating} ELO` : '-- ELO';
+    if (homeStatCoins) homeStatCoins.textContent = isAuth && p ? p.rpsCoins.toLocaleString() : '0';
 
-    const totalMatches = isAuth ? (p.wins + p.losses + p.draws) : 0;
-    const wr = totalMatches > 0 ? Math.round((p.wins / totalMatches) * 100) : 0;
-    if (homeStatWR) homeStatWR.textContent = isAuth ? `${wr}%` : '0%';
-    if (homeStatWins) homeStatWins.textContent = isAuth ? `${p.wins}W / ${p.losses}L` : '0W / 0L';
+    const totalMatches = isAuth && p ? (p.wins + p.losses + p.draws) : 0;
+    const wr = totalMatches > 0 && p ? Math.round((p.wins / totalMatches) * 100) : 0;
+    if (homeStatWR) homeStatWR.textContent = isAuth && p ? `${wr}%` : '--';
+    if (homeStatWins) homeStatWins.textContent = isAuth && p ? `${p.wins}W / ${p.losses}L` : '0W / 0L';
 
     // ELO Tier Progression Calculation
-    const currentElo = isAuth ? p.eloRating : 1450;
-    const currentRank = CONFIG.RANKS.slice().reverse().find(r => currentElo >= r.minElo) || CONFIG.RANKS[0];
-    const nextRankIdx = CONFIG.RANKS.findIndex(r => r.name === currentRank.name) + 1;
-    const nextRank = CONFIG.RANKS[nextRankIdx];
+    if (isAuth && p) {
+      const currentElo = p.eloRating;
+      const currentRank = CONFIG.RANKS.slice().reverse().find(r => currentElo >= r.minElo) || CONFIG.RANKS[0];
+      const nextRankIdx = CONFIG.RANKS.findIndex(r => r.name === currentRank.name) + 1;
+      const nextRank = CONFIG.RANKS[nextRankIdx];
 
-    if (nextRank && homeEloNext && homeEloBar) {
-      const range = nextRank.minElo - currentRank.minElo;
-      const progress = currentElo - currentRank.minElo;
-      const pct = Math.min(100, Math.max(5, Math.round((progress / range) * 100)));
-      homeEloNext.textContent = `${nextRank.minElo - currentElo} ELO to ${nextRank.name}`;
-      homeEloBar.style.width = `${pct}%`;
-    } else if (homeEloNext && homeEloBar) {
-      homeEloNext.textContent = 'MAX TIER REACHED';
-      homeEloBar.style.width = '100%';
+      if (nextRank && homeEloNext && homeEloBar) {
+        const range = nextRank.minElo - currentRank.minElo;
+        const progress = currentElo - currentRank.minElo;
+        const pct = Math.min(100, Math.max(5, Math.round((progress / range) * 100)));
+        homeEloNext.textContent = `${nextRank.minElo - currentElo} ELO to ${nextRank.name}`;
+        homeEloBar.style.width = `${pct}%`;
+      } else if (homeEloNext && homeEloBar) {
+        homeEloNext.textContent = 'MAX TIER REACHED';
+        homeEloBar.style.width = '100%';
+      }
+    } else {
+      if (homeEloNext) homeEloNext.textContent = 'Sign in to track ELO progression';
+      if (homeEloBar) homeEloBar.style.width = '0%';
     }
 
     // 3. Render Sub-components
@@ -460,14 +465,20 @@ class UIController {
     const state = store.getState();
     const featured = state.tournaments.find(t => t.isFeatured) || state.tournaments[0];
     if (!featured) {
-      container.innerHTML = '';
+      container.innerHTML = `
+        <div class="featured-tournament-card" style="text-align:center;padding:2rem;">
+          <div style="color:var(--text-muted);font-family:var(--font-mono);font-size:0.9rem;">
+            No active tournaments scheduled. Check back soon for upcoming events.
+          </div>
+        </div>
+      `;
       return;
     }
 
     const isAuth = state.isAuthenticated;
     let btnText = `REGISTER (${featured.entryFee} RPS)`;
     if (isAuth && featured.registered) {
-      btnText = '⚔️ VIEW BRACKET';
+      btnText = '⚔️ VIEW EVENT';
     }
 
     container.innerHTML = `
@@ -536,14 +547,16 @@ class UIController {
       container.innerHTML = `
         <div style="text-align:center;color:var(--text-muted);padding:2rem 1rem;font-family:var(--font-display);">
           <div style="font-size:1.1rem;font-weight:900;color:#fff;letter-spacing:0.08em;margin-bottom:0.35rem;">NO MATCHES YET</div>
-          <div style="font-size:0.85rem;color:var(--text-muted);font-family:var(--font-mono);">Play your first RPS duel in the arena.</div>
+          <div style="font-size:0.85rem;color:var(--text-muted);font-family:var(--font-mono);">Play your first RPS practice duel or enter the arena.</div>
         </div>
       `;
       return;
     }
 
+    const currentUsername = state.player?.username;
+
     container.innerHTML = battles.map(b => {
-      const isWinner = b.winner === state.player.username;
+      const isWinner = currentUsername ? b.winner === currentUsername : false;
       const isDraw = b.winner === 'DRAW';
       const badgeClass = isDraw ? 'draw' : (isWinner ? 'win' : 'loss');
       const badgeText = isDraw ? 'DRAW' : (isWinner ? 'VICTORY' : 'DEFEAT');
@@ -552,7 +565,11 @@ class UIController {
       const p1ChoiceIcon = icons[b.choice1] || '';
       const p2ChoiceIcon = icons[b.choice2] || '';
 
-      const modeTag = b.mode === 'coins' ? '<span class="meta-pill" style="color:var(--neon-amber);">🪙 COINS</span>' : (b.mode === 'tournament' ? '<span class="meta-pill" style="color:var(--neon-purple);">🏆 TOURNAMENT</span>' : '<span class="meta-pill">FREE</span>');
+      const modeTag = b.isPractice
+        ? '<span class="meta-pill" style="color:var(--neon-cyan);">PRACTICE</span>'
+        : (b.mode === 'coins'
+          ? '<span class="meta-pill" style="color:var(--neon-amber);">🪙 COINS</span>'
+          : (b.mode === 'tournament' ? '<span class="meta-pill" style="color:var(--neon-purple);">🏆 TOURNAMENT</span>' : '<span class="meta-pill">FREE</span>'));
 
       return `
         <div class="battle-row">
@@ -565,10 +582,9 @@ class UIController {
             ${modeTag}
             <span class="outcome-badge ${badgeClass}">${badgeText}</span>
             <span class="coin-amount" style="color:${b.rpsCoinsDelta > 0 ? 'var(--neon-green)' : (b.rpsCoinsDelta < 0 ? 'var(--neon-crimson)' : 'var(--text-muted)')};font-size:0.85rem;">
-              ${b.rpsCoinsDelta > 0 ? '+' : ''}${b.rpsCoinsDelta} RPS
+              ${b.isPractice ? '0 RPS' : `${b.rpsCoinsDelta > 0 ? '+' : ''}${b.rpsCoinsDelta} RPS`}
             </span>
             <span class="battle-time">${b.time}</span>
-          </div>
         </div>
       `;
     }).join('');
@@ -806,11 +822,22 @@ class UIController {
       const list = await db.fetchLeaderboard();
       const p = store.getState().player;
 
+      if (!list || list.length === 0) {
+        tableBody.innerHTML = `
+          <tr>
+            <td colspan="6" style="text-align:center;padding:2.5rem 1rem;color:var(--text-muted);font-family:var(--font-mono);">
+              Leaderboard is waiting for competitors.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
       tableBody.innerHTML = list.map((item) => {
         const isTop3 = item.rank <= 3;
         const rankBadges = { 1: '🥇 1ST', 2: '🥈 2ND', 3: '🥉 3RD' };
         const rankDisplay = isTop3 ? `<span class="rank-podium-badge rank-${item.rank}">${rankBadges[item.rank]}</span>` : `#${item.rank}`;
-        const isPlayer = store.getState().isAuthenticated && (item.id === p._dbId || item.username === p.username);
+        const isPlayer = store.getState().isAuthenticated && p && (item.id === p._dbId || item.username === p.username);
 
         return `
           <tr class="${isTop3 ? 'top-tier-row' : ''} ${isPlayer ? 'highlight-player-row' : ''}">
@@ -831,7 +858,14 @@ class UIController {
         `;
       }).join('');
     } catch (err) {
-      console.warn('Leaderboard error:', err);
+      console.warn('Leaderboard fetch error:', err);
+      tableBody.innerHTML = `
+        <tr>
+          <td colspan="6" style="text-align:center;padding:2rem;color:var(--text-muted);font-family:var(--font-mono);">
+            Leaderboard is waiting for competitors.
+          </td>
+        </tr>
+      `;
     }
   }
 
@@ -878,7 +912,25 @@ class UIController {
     if (!tourn || !content) return;
 
     if (!tourn.bracket) {
-      content.innerHTML = `<div style="text-align:center;padding:2rem;">Register for this tournament to generate your bracket!</div>`;
+      content.innerHTML = `
+        <div style="display:flex;flex-direction:column;align-items:center;text-align:center;padding:3rem 1.5rem;gap:1.2rem;">
+          <div style="font-size:3rem;">🏆</div>
+          <div>
+            <h3 style="font-size:1.4rem;color:#fff;margin-bottom:0.4rem;">${tourn.name}</h3>
+            <div style="color:var(--text-muted);font-family:var(--font-mono);font-size:0.85rem;">
+              Format: ${tourn.format} • Prize Pool: ${tourn.prizePool.toLocaleString()} RPS
+            </div>
+          </div>
+          <p style="color:var(--text-muted);max-width:440px;line-height:1.6;font-size:0.9rem;">
+            ${tourn.registered
+              ? '✓ You are officially registered! Live multiplayer bracket execution will start when the tournament matchmaking server opens.'
+              : 'Register for this tournament event to secure your slot in the knockout bracket.'}
+          </p>
+          <div style="display:inline-block;padding:0.4rem 1rem;background:rgba(0,240,255,0.08);border:1px solid rgba(0,240,255,0.25);border-radius:999px;font-family:var(--font-mono);font-size:0.8rem;color:var(--neon-cyan);">
+            ⚡ TOURNAMENT SERVER: COMING ONLINE SOON
+          </div>
+        </div>
+      `;
       return;
     }
 
