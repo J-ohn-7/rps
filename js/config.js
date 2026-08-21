@@ -4,10 +4,29 @@
  * game modes, tournament parameters, and Supabase backend endpoints.
  */
 
+export const AUDIO_ASSETS = {
+  UI_CLICK: 'assets/audio/ui_click.mp3',
+  NAV_SWITCH: 'assets/audio/nav_switch.mp3',
+  SELECTION: 'assets/audio/selection.mp3',
+  COUNTDOWN_TICK: 'assets/audio/countdown_tick.mp3',
+  COUNTDOWN_URGENT: 'assets/audio/countdown_urgent.mp3',
+  MATCH_FOUND: 'assets/audio/match_found.mp3',
+  CLASH_IMPACT: 'assets/audio/clash_impact.mp3',
+  VICTORY: 'assets/audio/victory.mp3',
+  DEFEAT: 'assets/audio/defeat.mp3',
+  GLITCH: 'assets/audio/glitch.mp3'
+};
+
+if (typeof window !== 'undefined') {
+  window.AUDIO_ASSETS = AUDIO_ASSETS;
+}
+
 export const CONFIG = {
+  AUDIO_ASSETS,
   SUPABASE: {
+    PROJECT_ID: 'rtpwocwkbotwhvjvvxni',
     URL: 'https://rtpwocwkbotwhvjvvxni.supabase.co',
-    ANON_KEY: 'sb_publishable_DECDajc5QRpJjZSYZwtfDA_fguzUP3Y'
+    ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ0cHdvY3drYm90d2h2anZ2eG5pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODczMjMyNTksImV4cCI6MjEwMjg5OTI1OX0.r5jtNmFXRhdqmURp_opG-g5VxqFmcMdLtCOwi1uiGPM'
   },
 
   GAMEPLAY: {
