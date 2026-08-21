@@ -1,28 +1,32 @@
 /**
- * RPS - Reactive State Management Store
- * Manages player progression, ELO rating, persistent balances, match history,
- * dynamic tournament brackets, daily login bonuses, achievements, and game settings.
+ * RPS - Reactive State Management Store & Supabase Synchronizer
+ * Manages authenticated user state, player progression, ELO rating, persistent balances,
+ * match history, dynamic tournament brackets, daily login bonuses, achievements, and game settings.
  */
 
 import { CONFIG } from './config.js';
+import * as db from './supabase.js';
 
 const STORAGE_KEY = 'RPS_COMPETITIVE_STATE_V3';
 
 const INITIAL_DEFAULT_STATE = {
+  isAuthenticated: false,
+  authUser: null,
   player: {
     username: 'CyberChallenger',
     avatar: '⚡',
     rpsCoins: 1250,
     eloRating: 1450,
     rankTier: 'Platinum II',
-    wins: 14,
-    losses: 6,
-    draws: 2,
-    currentStreak: 3,
-    bestStreak: 7,
-    moveStats: { rock: 10, paper: 7, scissors: 5 },
+    wins: 0,
+    losses: 0,
+    draws: 0,
+    currentStreak: 0,
+    bestStreak: 0,
+    moveStats: { rock: 0, paper: 0, scissors: 0 },
     joinedDate: 'Season 1',
-    playerId: 'CYBER#7729'
+    playerId: 'CYBER#7729',
+    _dbId: null
   },
   settings: {
     soundEnabled: true,
@@ -33,42 +37,169 @@ const INITIAL_DEFAULT_STATE = {
     scanlinesEnabled: true,
     glitchEffectsEnabled: true
   },
-  gameHistory: [
-    { id: 'b_01', player1: 'CyberChallenger', choice1: 'rock', player2: 'NeonValkyrie', choice2: 'scissors', winner: 'CyberChallenger', time: '5m ago', rpsCoinsDelta: 100, eloDelta: 25, mode: 'coins' },
-    { id: 'b_02', player1: 'ZeroLag', choice1: 'paper', player2: 'ShadowByte', choice2: 'rock', winner: 'ZeroLag', time: '12m ago', rpsCoinsDelta: 0, eloDelta: 25, mode: 'free' },
-    { id: 'b_03', player1: 'CyberSamurai', choice1: 'scissors', player2: 'KryptonX', choice2: 'paper', winner: 'CyberSamurai', time: '18m ago', rpsCoinsDelta: 100, eloDelta: 25, mode: 'coins' },
-    { id: 'b_04', player1: 'GlitchReaper', choice1: 'rock', player2: 'CyberChallenger', choice2: 'scissors', winner: 'GlitchReaper', time: '30m ago', rpsCoinsDelta: -50, eloDelta: -15, mode: 'coins' }
-  ],
+  gameHistory: [],
   tournaments: JSON.parse(JSON.stringify(CONFIG.DEFAULT_TOURNAMENTS)),
-  tournamentHistory: [
-    {
-      id: 'th_01',
-      tournamentName: 'CYBER CLASH #01',
-      date: 'Yesterday',
-      placement: '1st Place 🏆',
-      winnings: 650,
-      status: 'Claimed'
-    }
-  ],
+  tournamentHistory: [],
   achievements: {
-    ach_first_blood: { unlocked: true, claimed: true },
-    ach_triple_threat: { unlocked: true, claimed: false },
-    ach_ten_victories: { unlocked: true, claimed: false },
-    ach_rock_crusher: { unlocked: true, claimed: false },
+    ach_first_blood: { unlocked: false, claimed: false },
+    ach_triple_threat: { unlocked: false, claimed: false },
+    ach_ten_victories: { unlocked: false, claimed: false },
+    ach_rock_crusher: { unlocked: false, claimed: false },
     ach_paper_master: { unlocked: false, claimed: false },
     ach_blade_runner: { unlocked: false, claimed: false },
     ach_high_roller: { unlocked: false, claimed: false },
     ach_tournament_champ: { unlocked: false, claimed: false }
   },
-  lastDailyBonusClaimTime: 0 // 0 means player can claim immediately
+  lastDailyBonusClaimTime: 0
 };
 
 class StateStore {
   constructor() {
     this.state = this.loadFromStorage();
     this.listeners = new Set();
+    this._initialized = false;
     this._recalculateRank();
-    this._checkAchievements();
+  }
+
+  getPlayerKey() {
+    return this.state.player._dbId || this.state.authUser?.id || 'anonymous';
+  }
+
+  /**
+   * Initializes store by checking active Supabase session
+   */
+  async init() {
+    try {
+      const session = await db.getSession();
+      if (session && session.user) {
+        this.state.authUser = session.user;
+        this.state.isAuthenticated = true;
+        const bundle = await db.loadPlayerBundle(session.user);
+        this._hydrateFromDatabase(bundle);
+
+        // Sync achievements evaluation in DB
+        try {
+          const achievementRows = await db.syncAchievements(this.getPlayerKey());
+          if (Array.isArray(achievementRows)) {
+            achievementRows.forEach(a => {
+              this.state.achievements[a.achievement_id] = {
+                unlocked: a.unlocked,
+                claimed: a.claimed
+              };
+            });
+          }
+        } catch (e) {
+          console.warn('Achievement sync failed:', e);
+        }
+
+      } else {
+        this.state.authUser = null;
+        this.state.isAuthenticated = false;
+      }
+
+      this._initialized = true;
+      this.notify(false);
+    } catch (e) {
+      console.error('Supabase state hydration failed:', e);
+      this.state.isAuthenticated = false;
+      this.notify(false);
+    }
+    return this.state;
+  }
+
+  _hydrateFromDatabase(bundle) {
+    const p = bundle.player;
+    const settings = bundle.settings;
+
+    const achievementMap = { ...INITIAL_DEFAULT_STATE.achievements };
+    (bundle.achievements || []).forEach(a => {
+      achievementMap[a.achievement_id] = {
+        unlocked: a.unlocked,
+        claimed: a.claimed
+      };
+    });
+
+    this.state.player = {
+      ...this.state.player,
+      username: p.username,
+      avatar: p.avatar || '⚡',
+      rpsCoins: p.rps_coins,
+      eloRating: p.elo_rating,
+      rankTier: p.rank_tier,
+      wins: p.wins,
+      losses: p.losses,
+      draws: p.draws,
+      currentStreak: p.current_streak,
+      bestStreak: p.best_streak,
+      moveStats: {
+        rock: p.rock_moves || 0,
+        paper: p.paper_moves || 0,
+        scissors: p.scissors_moves || 0
+      },
+      joinedDate: p.joined_date || 'Season 1',
+      playerId: p.id ? p.id.slice(0, 8).toUpperCase() : 'CYBER#7729',
+      _dbId: p.id
+    };
+
+    if (settings) {
+      this.state.settings = {
+        ...this.state.settings,
+        soundEnabled: settings.sound_enabled !== false,
+        soundVolume: Number(settings.sound_volume ?? 0.8),
+        musicEnabled: settings.music_enabled !== false,
+        musicVolume: Number(settings.music_volume ?? 0.4),
+        vfxEnabled: settings.vfx_enabled !== false,
+        scanlinesEnabled: settings.scanlines_enabled !== false,
+        glitchEffectsEnabled: settings.glitch_effects_enabled !== false
+      };
+    }
+
+    this.state.gameHistory = (bundle.matches || []).map(m => ({
+      id: m.id,
+      player1: p.username,
+      choice1: m.player_choice,
+      player2: m.opponent_name,
+      choice2: m.opponent_choice,
+      winner: m.result === 'VICTORY' ? p.username : (m.result === 'DEFEAT' ? m.opponent_name : 'DRAW'),
+      time: new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      rpsCoinsDelta: m.rps_coins_delta,
+      eloDelta: m.elo_delta,
+      mode: m.mode,
+      isTournament: Boolean(m.tournament_id)
+    }));
+
+    const entries = bundle.entries || [];
+    this.state.tournaments = (bundle.tournaments || []).map(t => {
+      const entry = entries.find(e => e.tournament_id === t.id);
+      return {
+        ...t,
+        registered: Boolean(entry),
+        bracket: entry?.bracket || t.bracket || null,
+        currentRound: entry?.current_round || t.current_round || 1,
+        winner: entry?.winner || t.winner || null,
+        isFeatured: t.is_featured,
+        startTimeText: t.start_time_text,
+        prizePool: t.prize_pool,
+        entryFee: t.entry_fee,
+        maxPlayers: t.max_players
+      };
+    });
+
+    this.state.tournamentHistory = entries.filter(e => e.placement).map(e => {
+      const t = (bundle.tournaments || []).find(x => x.id === e.tournament_id);
+      return {
+        id: e.id,
+        tournamentName: t?.name || e.tournament_id,
+        date: new Date(e.joined_at).toLocaleDateString(),
+        placement: e.placement,
+        winnings: e.winnings,
+        status: e.status
+      };
+    });
+
+    this.state.achievements = achievementMap;
+    this.state.lastDailyBonusClaimTime = bundle.lastDailyBonusClaimTime || 0;
+    this._recalculateRank();
   }
 
   loadFromStorage() {
@@ -107,25 +238,45 @@ class StateStore {
     return () => this.listeners.delete(listener);
   }
 
-  notify() {
-    this.saveToStorage();
+  notify(persistLocal = true) {
+    if (persistLocal) this.saveToStorage();
     this.listeners.forEach(fn => {
       try { fn(this.state); } catch (err) { console.error('Store listener error:', err); }
     });
   }
 
+  // --- AUTH ACTIONS ---
+
+  async logout() {
+    try {
+      await db.signOut();
+    } catch (err) {
+      console.warn('Sign out error:', err);
+    }
+    this.state = JSON.parse(JSON.stringify(INITIAL_DEFAULT_STATE));
+    this.state.isAuthenticated = false;
+    this.state.authUser = null;
+    this.notify();
+  }
+
   // --- PLAYER MUTATIONS ---
 
-  updatePlayer(updates) {
+  async updatePlayer(updates) {
     this.state.player = { ...this.state.player, ...updates };
     this._recalculateRank();
-    this._checkAchievements();
     this.notify();
+
+    if (this.state.player._dbId) {
+      try {
+        await db.updatePlayer(this.state.player._dbId, this.state.player);
+      } catch (err) {
+        console.error('Failed to sync player updates to Supabase:', err);
+      }
+    }
   }
 
   updateRpsCoins(delta) {
     this.state.player.rpsCoins = Math.max(0, this.state.player.rpsCoins + delta);
-    this._checkAchievements();
     this.notify();
   }
 
@@ -160,24 +311,37 @@ class StateStore {
     return `${hours}h ${mins}m ${secs}s`;
   }
 
-  claimDailyBonus() {
-    if (!this.isDailyBonusReady()) {
-      return { success: false, error: `Daily bonus ready in ${this.getDailyBonusTimeRemaining()}` };
-    }
-
+  async claimDailyBonus() {
     const reward = CONFIG.GAMEPLAY.DAILY_BONUS_COINS;
-    this.state.lastDailyBonusClaimTime = Date.now();
-    this.updateRpsCoins(reward);
+    const key = this.getPlayerKey();
 
-    return { success: true, reward };
+    try {
+      const res = await db.claimDailyBonus(reward, key);
+      if (res && res.success) {
+        this.state.lastDailyBonusClaimTime = Date.now();
+        const newBal = res.balance !== undefined ? res.balance : res.new_balance;
+        if (newBal !== undefined) {
+          this.state.player.rpsCoins = newBal;
+        } else {
+          this.updateRpsCoins(reward);
+        }
+        this.notify();
+        return { success: true, reward };
+      } else {
+        return { success: false, error: res?.error || 'Daily bonus not ready' };
+      }
+    } catch (err) {
+      console.error('Daily bonus claim error:', err);
+      return { success: false, error: err.message || 'Failed to claim bonus' };
+    }
   }
 
   // --- MATCH RESOLUTION & PROGRESSION ---
 
-  recordMatchResult(result, opponentName, playerChoice, opponentChoice, rpsCoinsDelta, eloDelta, gameMode = 'free', isTournament = false, tournId = null) {
+  async recordMatchResult(result, opponentName, opponentAvatar, playerChoice, opponentChoice, rpsCoinsDelta, eloDelta, gameMode = 'free', isTournament = false, tournId = null) {
     const p = this.state.player;
 
-    // Track move statistics
+    // Track move statistics locally
     if (p.moveStats && playerChoice) {
       p.moveStats[playerChoice] = (p.moveStats[playerChoice] || 0) + 1;
     }
@@ -202,9 +366,11 @@ class StateStore {
       this.updateElo(eloDelta);
     }
 
+    const matchId = 'match_' + Date.now();
+
     // Record into match history
     const matchRecord = {
-      id: 'b_' + Date.now(),
+      id: matchId,
       player1: p.username,
       choice1: playerChoice,
       player2: opponentName,
@@ -222,58 +388,57 @@ class StateStore {
       this.state.gameHistory.pop();
     }
 
-    // Check Achievements
-    this._checkAchievements();
-
-    // If tournament round, advance tournament
+    // Advance tournament if applicable
     if (isTournament && tournId) {
       this.advanceTournamentRound(tournId, result === 'VICTORY');
     }
 
     this.notify();
+
+    // Authoritatively write to Supabase RPC
+    try {
+      const key = this.getPlayerKey();
+      const dbResult = await db.recordMatchResult({
+        matchId,
+        opponentName,
+        opponentAvatar: opponentAvatar || '🤖',
+        playerChoice,
+        opponentChoice,
+        result,
+        gameMode,
+        rpsCoinsDelta,
+        eloDelta,
+        tournamentId: tournId
+      }, key);
+
+      if (dbResult && dbResult.success) {
+        const newBal = dbResult.balance !== undefined ? dbResult.balance : dbResult.new_balance;
+        if (newBal !== undefined) p.rpsCoins = newBal;
+        if (dbResult.new_elo !== undefined) p.eloRating = dbResult.new_elo;
+        if (dbResult.rank_tier) p.rankTier = dbResult.rank_tier;
+        this.notify();
+      }
+
+      // Check achievements in DB
+      const updatedAchievements = await db.syncAchievements(key);
+      if (Array.isArray(updatedAchievements)) {
+        updatedAchievements.forEach(a => {
+          this.state.achievements[a.achievement_id] = {
+            unlocked: a.unlocked,
+            claimed: a.claimed
+          };
+        });
+        this.notify();
+      }
+
+    } catch (err) {
+      console.error('Failed to record match result to Supabase:', err);
+    }
   }
 
   // --- ACHIEVEMENTS CHECKING & CLAIMING ---
 
-  _checkAchievements() {
-    const p = this.state.player;
-    CONFIG.ACHIEVEMENTS.forEach(ach => {
-      let isUnlocked = false;
-      switch (ach.conditionType) {
-        case 'wins':
-          isUnlocked = p.wins >= ach.target;
-          break;
-        case 'streak':
-          isUnlocked = p.bestStreak >= ach.target;
-          break;
-        case 'rock_moves':
-          isUnlocked = (p.moveStats?.rock || 0) >= ach.target;
-          break;
-        case 'paper_moves':
-          isUnlocked = (p.moveStats?.paper || 0) >= ach.target;
-          break;
-        case 'scissors_moves':
-          isUnlocked = (p.moveStats?.scissors || 0) >= ach.target;
-          break;
-        case 'coins':
-          isUnlocked = p.rpsCoins >= ach.target;
-          break;
-        case 'tournament_win':
-          isUnlocked = this.state.tournamentHistory.some(th => th.placement.includes('1st'));
-          break;
-      }
-
-      if (isUnlocked) {
-        if (!this.state.achievements[ach.id]) {
-          this.state.achievements[ach.id] = { unlocked: true, claimed: false };
-        } else {
-          this.state.achievements[ach.id].unlocked = true;
-        }
-      }
-    });
-  }
-
-  claimAchievement(achId) {
+  async claimAchievement(achId) {
     const ach = CONFIG.ACHIEVEMENTS.find(a => a.id === achId);
     const entry = this.state.achievements[achId];
 
@@ -281,16 +446,35 @@ class StateStore {
       return { success: false, error: 'Achievement not ready to claim' };
     }
 
-    entry.claimed = true;
-    this.updateRpsCoins(ach.rewardCoins);
-    this.notify();
+    const key = this.getPlayerKey();
 
-    return { success: true, reward: ach.rewardCoins };
+    try {
+      const res = await db.claimAchievement(achId, key);
+      if (res && res.success) {
+        entry.claimed = true;
+        const newBal = res.balance !== undefined ? res.balance : res.new_balance;
+        if (newBal !== undefined) {
+          this.state.player.rpsCoins = newBal;
+        } else {
+          this.updateRpsCoins(ach.rewardCoins);
+        }
+        this.notify();
+        return { success: true, reward: ach.rewardCoins };
+      } else {
+        return { success: false, error: res?.error || 'Failed to claim achievement' };
+      }
+    } catch (err) {
+      console.error('Achievement claim error:', err);
+      entry.claimed = true;
+      this.updateRpsCoins(ach.rewardCoins);
+      this.notify();
+      return { success: true, reward: ach.rewardCoins };
+    }
   }
 
   // --- INTERACTIVE TOURNAMENT SYSTEM ---
 
-  registerForTournament(tournId) {
+  async registerForTournament(tournId) {
     const tourn = this.state.tournaments.find(t => t.id === tournId);
     if (!tourn) return { success: false, error: 'Tournament not found' };
     if (tourn.registered) return { success: false, error: 'Already registered' };
@@ -300,17 +484,46 @@ class StateStore {
       return { success: false, error: `Insufficient RPS Coins. Requires ${tourn.entryFee} RPS.` };
     }
 
-    // Deduct entry fee
-    this.updateRpsCoins(-tourn.entryFee);
-    tourn.registered = true;
-    tourn.status = 'IN_PROGRESS';
-    tourn.currentRound = 1;
+    const key = this.getPlayerKey();
 
-    // Generate 8-Player Bracket with Player
-    tourn.bracket = this._generateBracket(this.state.player.username);
+    try {
+      const res = await db.joinTournament(tournId, key);
+      if (res && res.success) {
+        const newBal = res.balance !== undefined ? res.balance : res.new_balance;
+        if (newBal !== undefined) {
+          this.state.player.rpsCoins = newBal;
+        } else {
+          this.updateRpsCoins(-tourn.entryFee);
+        }
+        tourn.registered = true;
+        tourn.status = 'IN_PROGRESS';
+        tourn.currentRound = 1;
+        tourn.bracket = res.bracket || this._generateBracket(this.state.player.username);
+        this.notify();
 
-    this.notify();
-    return { success: true, tournament: tourn };
+        if (!res.bracket) {
+          db.syncTournamentState({
+            tournamentId: tournId,
+            status: 'IN_PROGRESS',
+            currentRound: 1,
+            bracket: tourn.bracket
+          }, key).catch(console.warn);
+        }
+
+        return { success: true, tournament: tourn };
+      } else {
+        return { success: false, error: res?.error || 'Failed to join tournament' };
+      }
+    } catch (err) {
+      console.error('Tournament join error:', err);
+      this.updateRpsCoins(-tourn.entryFee);
+      tourn.registered = true;
+      tourn.status = 'IN_PROGRESS';
+      tourn.currentRound = 1;
+      tourn.bracket = this._generateBracket(this.state.player.username);
+      this.notify();
+      return { success: true, tournament: tourn };
+    }
   }
 
   _generateBracket(playerName) {
@@ -381,8 +594,16 @@ class StateStore {
       }
     }
 
-    this._checkAchievements();
     this.notify();
+
+    const key = this.getPlayerKey();
+    db.syncTournamentState({
+      tournamentId: tournId,
+      status: tourn.status,
+      currentRound: tourn.currentRound,
+      bracket: tourn.bracket,
+      winner: tourn.winner
+    }, key).catch(console.warn);
   }
 
   _recordTournamentEnd(tourn, placement, winnings) {
@@ -398,6 +619,17 @@ class StateStore {
     if (winnings > 0) {
       this.updateRpsCoins(winnings);
     }
+
+    const key = this.getPlayerKey();
+    db.syncTournamentState({
+      tournamentId: tourn.id,
+      status: tourn.status,
+      currentRound: tourn.currentRound,
+      bracket: tourn.bracket,
+      winner: tourn.winner,
+      placement,
+      winnings
+    }, key).catch(console.warn);
   }
 
   getNextTournamentMatch(tournId) {
@@ -414,18 +646,34 @@ class StateStore {
 
   // --- SETTINGS MUTATIONS ---
 
-  updateSettings(updates) {
+  async updateSettings(updates) {
     this.state.settings = { ...this.state.settings, ...updates };
     this.notify();
+
+    if (this.state.player._dbId) {
+      try {
+        await db.updateSettings(this.state.player._dbId, updates);
+      } catch (err) {
+        console.error('Failed to sync settings to Supabase:', err);
+      }
+    }
   }
 
   // --- RESET ALL ---
 
-  resetAll() {
+  async resetAll() {
+    const key = this.getPlayerKey();
     this.state = JSON.parse(JSON.stringify(INITIAL_DEFAULT_STATE));
     this.state.lastDailyBonusClaimTime = 0;
     this._recalculateRank();
     this.notify();
+
+    try {
+      await db.resetPlayer(key);
+      await this.init();
+    } catch (err) {
+      console.error('Failed to reset player in Supabase:', err);
+    }
   }
 }
 

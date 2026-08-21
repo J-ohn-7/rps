@@ -22,6 +22,146 @@
   <canvas id="vfx-canvas"></canvas>
   <div id="flash-overlay"></div>
 
+  <!-- ========================================================================
+       AUTHENTICATION SCREEN (SUPABASE AUTH ENTRY POINT)
+       ======================================================================== -->
+  <div id="auth-container" class="auth-screen-wrapper" style="display:none;">
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="auth-logo">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+          </svg>
+        </div>
+        <h2 class="auth-title">RPS ARENA</h2>
+        <p class="auth-subtitle">AUTHENTICATED COMPETITIVE CYBER DUELING</p>
+      </div>
+
+      <!-- Auth Navigation Tabs: Sign In / Sign Up -->
+      <div class="auth-tabs">
+        <button class="auth-tab-btn active" id="tab-auth-signin">SIGN IN</button>
+        <button class="auth-tab-btn" id="tab-auth-signup">CREATE ACCOUNT</button>
+      </div>
+
+      <!-- Alert Notification Banner -->
+      <div class="auth-alert-box" id="auth-alert-box"></div>
+
+      <!-- 1. SIGN IN FORM -->
+      <form id="auth-signin-form" style="display:flex;flex-direction:column;gap:0.85rem;">
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input type="email" class="form-input" id="signin-email" placeholder="duelist@domain.com" required autocomplete="email">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input type="password" class="form-input" id="signin-password" placeholder="••••••••" required autocomplete="current-password">
+        </div>
+
+        <div class="auth-footer-links">
+          <label style="display:flex;align-items:center;gap:0.4rem;cursor:pointer;user-select:none;">
+            <input type="checkbox" id="signin-remember" checked>
+            <span>Remember session</span>
+          </label>
+          <a class="auth-link" id="auth-forgot-password-link">Forgot password?</a>
+        </div>
+
+        <button type="submit" class="btn btn-cinematic-play btn-lg" id="signin-submit-btn" style="width:100%;margin-top:0.4rem;">
+          ⚔️ ENTER CYBER ARENA
+        </button>
+
+        <div style="text-align:center;font-size:0.8rem;color:var(--text-muted);font-family:var(--font-mono);margin-top:0.25rem;">
+          New to RPS? <a class="auth-link" id="auth-switch-to-signup">Register a Call-Sign</a>
+        </div>
+      </form>
+
+      <!-- 2. SIGN UP FORM -->
+      <form id="auth-signup-form" style="display:none;flex-direction:column;gap:0.85rem;">
+        <div class="form-group">
+          <label class="form-label">Player Call-Sign (Username)</label>
+          <input type="text" class="form-input" id="signup-username" placeholder="CyberWarrior" maxlength="18" required autocomplete="username">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Select Cyber Avatar</label>
+          <div class="auth-avatar-selector-grid" id="auth-avatar-selector">
+            <div class="auth-avatar-item selected" data-avatar="⚡">⚡</div>
+            <div class="auth-avatar-item" data-avatar="🤖">🤖</div>
+            <div class="auth-avatar-item" data-avatar="🐉">🐉</div>
+            <div class="auth-avatar-item" data-avatar="🥷">🥷</div>
+            <div class="auth-avatar-item" data-avatar="👾">👾</div>
+            <div class="auth-avatar-item" data-avatar="🐺">🐺</div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input type="email" class="form-input" id="signup-email" placeholder="duelist@domain.com" required autocomplete="email">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Password (Min 6 characters)</label>
+          <input type="password" class="form-input" id="signup-password" minlength="6" placeholder="••••••••" required autocomplete="new-password">
+        </div>
+
+        <button type="submit" class="btn btn-amber btn-lg" id="signup-submit-btn" style="width:100%;margin-top:0.4rem;">
+          🚀 INITIALIZE DUELIST PROFILE
+        </button>
+
+        <div style="text-align:center;font-size:0.8rem;color:var(--text-muted);font-family:var(--font-mono);margin-top:0.25rem;">
+          Already have an account? <a class="auth-link" id="auth-switch-to-signin">Sign In</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       FORGOT PASSWORD & RECOVERY MODALS
+       ======================================================================== -->
+  <!-- Forgot Password Modal -->
+  <div class="modal-overlay" id="forgot-password-modal">
+    <div class="modal-dialog" style="max-width:440px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;">
+        <h3 style="font-size:1.15rem;color:#fff;">🔑 RESET PASSWORD</h3>
+        <button class="btn btn-ghost btn-sm" id="close-forgot-modal-btn">✕</button>
+      </div>
+      <p style="font-size:0.85rem;color:var(--text-muted);font-family:var(--font-mono);margin-bottom:1rem;">
+        Enter your registered email address. Supabase Auth will send you a secure password recovery link.
+      </p>
+      <form id="forgot-password-form" style="display:flex;flex-direction:column;gap:0.85rem;">
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input type="email" class="form-input" id="forgot-email" placeholder="duelist@domain.com" required>
+        </div>
+        <div class="auth-alert-box" id="forgot-alert-box"></div>
+        <button type="submit" class="btn btn-primary" id="forgot-submit-btn">SEND RECOVERY LINK</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Reset Password Modal (Triggered by Recovery Link) -->
+  <div class="modal-overlay" id="reset-password-modal">
+    <div class="modal-dialog" style="max-width:440px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;">
+        <h3 style="font-size:1.15rem;color:#fff;">🔒 SET NEW PASSWORD</h3>
+      </div>
+      <p style="font-size:0.85rem;color:var(--text-muted);font-family:var(--font-mono);margin-bottom:1rem;">
+        Authenticated session confirmed. Enter your new password below.
+      </p>
+      <form id="reset-password-form" style="display:flex;flex-direction:column;gap:0.85rem;">
+        <div class="form-group">
+          <label class="form-label">New Password (Min 6 chars)</label>
+          <input type="password" class="form-input" id="reset-new-password" minlength="6" placeholder="••••••••" required>
+        </div>
+        <div class="auth-alert-box" id="reset-alert-box"></div>
+        <button type="submit" class="btn btn-primary" id="reset-submit-btn">UPDATE PASSWORD & ENTER ARENA</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       AUTHENTICATED APPLICATION SHELL
+       ======================================================================== -->
   <div id="app-root">
 
     <!-- Top HUD Header -->
@@ -58,6 +198,11 @@
           <div class="hud-avatar-icon" id="hud-account-avatar-char">⚡</div>
           <span class="hud-rank-text" id="hud-rank-badge">Platinum II</span>
         </div>
+
+        <!-- Logout Button in HUD -->
+        <button class="btn btn-ghost btn-sm" id="hud-logout-btn" title="Sign Out of Session" style="padding:0.4rem 0.6rem;color:var(--neon-crimson);border-color:rgba(255,0,85,0.25);">
+          🚪
+        </button>
       </div>
     </header>
 
@@ -99,7 +244,7 @@
                   <h3 id="home-status-name">CyberChallenger</h3>
                   <div class="status-tags-row">
                     <span class="rank-badge-sm" id="home-status-rank">Platinum II</span>
-                    <span class="streak-tag" id="home-status-streak">🔥 3 WIN STREAK</span>
+                    <span class="streak-tag" id="home-status-streak">🔥 0 WIN STREAK</span>
                   </div>
                 </div>
               </div>
@@ -108,11 +253,11 @@
               <div class="status-quick-stats">
                 <div class="quick-stat-item">
                   <span class="quick-stat-label">WIN RATE</span>
-                  <span class="quick-stat-val" id="home-stat-winrate" style="color:var(--neon-green);">70%</span>
+                  <span class="quick-stat-val" id="home-stat-winrate" style="color:var(--neon-green);">0%</span>
                 </div>
                 <div class="quick-stat-item">
                   <span class="quick-stat-label">RECORD</span>
-                  <span class="quick-stat-val" id="home-stat-wins">14W / 6L</span>
+                  <span class="quick-stat-val" id="home-stat-wins">0W / 0L</span>
                 </div>
                 <div class="quick-stat-item">
                   <span class="quick-stat-label">BALANCE</span>
@@ -264,7 +409,7 @@
               <div>
                 <div class="fighter-name" id="arena-player-name">CyberChallenger</div>
                 <div class="fighter-meta" id="arena-player-meta">
-                  <span class="streak-tag">🔥 3 STREAK</span>
+                  <span class="streak-tag">🔥 0 STREAK</span>
                   <span class="rank-badge-sm">Platinum II</span>
                 </div>
               </div>
@@ -534,6 +679,13 @@
 
           </div>
 
+          <!-- Sign Out Action Row -->
+          <div style="display:flex;justify-content:center;margin-top:0.5rem;">
+            <button class="btn btn-ghost btn-sm" id="acc-logout-btn" style="color:var(--neon-crimson);border-color:rgba(255,0,85,0.3);min-width:200px;">
+              🚪 SIGN OUT OF ACCOUNT
+            </button>
+          </div>
+
         </div>
       </section>
 
@@ -602,27 +754,27 @@
           </div>
           <div class="cyber-card" style="text-align:center;padding:0.85rem;">
             <span class="quick-stat-label">WIN RATE</span>
-            <div style="font-size:1.5rem;font-weight:900;color:var(--neon-green);font-family:var(--font-mono);" id="stats-winrate-num">70%</div>
+            <div style="font-size:1.5rem;font-weight:900;color:var(--neon-green);font-family:var(--font-mono);" id="stats-winrate-num">0%</div>
           </div>
           <div class="cyber-card" style="text-align:center;padding:0.85rem;">
             <span class="quick-stat-label">TOTAL DUELS</span>
-            <div style="font-size:1.5rem;font-weight:900;color:#fff;font-family:var(--font-mono);" id="stats-total-matches">22</div>
+            <div style="font-size:1.5rem;font-weight:900;color:#fff;font-family:var(--font-mono);" id="stats-total-matches">0</div>
           </div>
           <div class="cyber-card" style="text-align:center;padding:0.85rem;">
             <span class="quick-stat-label">RECORD</span>
             <div style="font-size:1.15rem;font-weight:900;color:#fff;font-family:var(--font-mono);margin-top:0.2rem;">
-              <span style="color:var(--neon-cyan);" id="stats-wins-num">14</span>W / 
-              <span style="color:var(--neon-crimson);" id="stats-losses-num">6</span>L / 
-              <span style="color:var(--neon-amber);" id="stats-draws-num">2</span>D
+              <span style="color:var(--neon-cyan);" id="stats-wins-num">0</span>W / 
+              <span style="color:var(--neon-crimson);" id="stats-losses-num">0</span>L / 
+              <span style="color:var(--neon-amber);" id="stats-draws-num">0</span>D
             </div>
           </div>
           <div class="cyber-card" style="text-align:center;padding:0.85rem;">
             <span class="quick-stat-label">CURRENT STREAK</span>
-            <div style="font-size:1.5rem;font-weight:900;color:var(--neon-amber);font-family:var(--font-mono);" id="stats-current-streak">3</div>
+            <div style="font-size:1.5rem;font-weight:900;color:var(--neon-amber);font-family:var(--font-mono);" id="stats-current-streak">0</div>
           </div>
           <div class="cyber-card" style="text-align:center;padding:0.85rem;">
             <span class="quick-stat-label">BEST STREAK</span>
-            <div style="font-size:1.5rem;font-weight:900;color:var(--neon-amber);font-family:var(--font-mono);" id="stats-best-streak">7</div>
+            <div style="font-size:1.5rem;font-weight:900;color:var(--neon-amber);font-family:var(--font-mono);" id="stats-best-streak">0</div>
           </div>
         </div>
 
@@ -634,30 +786,30 @@
             <div>
               <div style="display:flex;justify-content:space-between;font-size:0.8rem;font-family:var(--font-mono);margin-bottom:0.25rem;">
                 <span>🪨 ROCK</span>
-                <span id="move-stat-rock-pct">45%</span>
+                <span id="move-stat-rock-pct">0%</span>
               </div>
               <div class="elo-progress-track">
-                <div class="elo-progress-fill" id="move-stat-rock-bar" style="width:45%;background:var(--neon-cyan);"></div>
+                <div class="elo-progress-fill" id="move-stat-rock-bar" style="width:0%;background:var(--neon-cyan);"></div>
               </div>
             </div>
 
             <div>
               <div style="display:flex;justify-content:space-between;font-size:0.8rem;font-family:var(--font-mono);margin-bottom:0.25rem;">
                 <span>📄 PAPER</span>
-                <span id="move-stat-paper-pct">32%</span>
+                <span id="move-stat-paper-pct">0%</span>
               </div>
               <div class="elo-progress-track">
-                <div class="elo-progress-fill" id="move-stat-paper-bar" style="width:32%;background:var(--neon-purple);"></div>
+                <div class="elo-progress-fill" id="move-stat-paper-bar" style="width:0%;background:var(--neon-purple);"></div>
               </div>
             </div>
 
             <div>
               <div style="display:flex;justify-content:space-between;font-size:0.8rem;font-family:var(--font-mono);margin-bottom:0.25rem;">
                 <span>✂️ SCISSORS</span>
-                <span id="move-stat-scissors-pct">23%</span>
+                <span id="move-stat-scissors-pct">0%</span>
               </div>
               <div class="elo-progress-track">
-                <div class="elo-progress-fill" id="move-stat-scissors-bar" style="width:23%;background:var(--neon-amber);"></div>
+                <div class="elo-progress-fill" id="move-stat-scissors-bar" style="width:0%;background:var(--neon-amber);"></div>
               </div>
             </div>
           </div>
@@ -788,9 +940,9 @@
           <input type="range" class="range-slider" id="set-music-vol" min="0" max="1" step="0.05" value="0.4">
         </div>
 
-        <div style="border-top:1px solid var(--border-subtle);padding-top:1rem;margin-top:0.5rem;">
+        <div style="border-top:1px solid var(--border-subtle);padding-top:1rem;margin-top:0.5rem;display:flex;flex-direction:column;gap:0.75rem;">
           <button class="btn btn-crimson btn-sm" id="set-reset-all-btn" style="width:100%;">
-            🔄 RESET ACCOUNT & DATA
+            🔄 RESET PROFILE COMBAT STATS
           </button>
         </div>
 

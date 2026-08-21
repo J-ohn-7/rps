@@ -1,13 +1,14 @@
 /**
  * RPS - Core Game Controller & Match State Machine
  * Orchestrates Mode Selection -> Matchmaking Queue -> 10s Selection Countdown -> Choice Lock -> Clash -> Result.
+ * Uses battleEngine for tactical bot opponent moves and stores results in Supabase.
  */
 
 import { CONFIG } from './config.js';
 import { store } from './state.js';
 import { audio } from './audio.js';
 import { vfx } from './vfx.js';
-import { serverApi } from './mockServer.js';
+import { battleEngine } from './battleEngine.js';
 
 class GameController {
   constructor() {
@@ -75,7 +76,7 @@ class GameController {
     const roundTitle = roundTitles[roundNumber] || `ROUND ${roundNumber}`;
     this._setMatchmakingStatus(`TOURNAMENT: ${roundTitle}`, `Loading match against ${opponentName}...`);
 
-    serverApi.findMatch(store.getState().player, 'tournament', opponentName, tournId)
+    battleEngine.findMatch(store.getState().player, 'tournament', opponentName, tournId)
       .then(matchData => this._handleMatchFound(matchData))
       .catch(err => console.error('Tournament match start error:', err));
   }
@@ -97,7 +98,7 @@ class GameController {
     this._setMatchmakingStatus(info.title, info.desc);
 
     try {
-      const matchData = await serverApi.findMatch(store.getState().player, this.gameMode);
+      const matchData = await battleEngine.findMatch(store.getState().player, this.gameMode);
       this._handleMatchFound(matchData);
     } catch (err) {
       console.error('Matchmaking error:', err);
@@ -217,7 +218,7 @@ class GameController {
 
     try {
       this.isResolving = true;
-      const serverResult = await serverApi.submitChoice(this.currentMatchId, choice);
+      const serverResult = await battleEngine.submitChoice(this.currentMatchId, choice);
       
       // Trigger clash sequence
       setTimeout(() => {
@@ -297,7 +298,7 @@ class GameController {
   }
 
   /**
-   * Displays Final Outcome & Updates State
+   * Displays Final Outcome & Updates State via Supabase
    */
   showResult(serverResult) {
     const clashStage = document.getElementById('battle-clash-stage');
@@ -355,10 +356,11 @@ class GameController {
       audio.play('SELECTION');
     }
 
-    // Record Match Result into Store
+    // Record Match Result into Store and Supabase
     store.recordMatchResult(
       serverResult.result,
       this.opponent.name,
+      this.opponent.avatar || '🤖',
       serverResult.playerChoice,
       serverResult.opponentChoice,
       serverResult.rpsCoinsDelta,

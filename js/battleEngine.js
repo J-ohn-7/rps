@@ -1,30 +1,26 @@
 /**
- * RPS - Mock Server & Competitive AI Engine
- * Non-authoritative client simulator for Cloudflare Workers / Durable Objects.
- * Evaluates tactical RPS combat logic, AI playstyles, and dynamic ELO leaderboard sorting.
+ * RPS - Client Tactical Battle Engine & Bot Opponent Simulation
+ * Handles local match timing, AI tactical move selection, and clash resolution.
+ * All persistent outcomes, coin adjustments, and rating changes are written authoritatively to Supabase.
  */
 
 import { CONFIG } from './config.js';
-import { store } from './state.js';
 
-class MockServerAdapter {
+class BattleEngine {
   constructor() {
     this.activeMatches = new Map();
   }
 
-  /**
-   * Simulates network latency
-   */
-  async _delay(minMs = 180, maxMs = 450) {
+  async delay(minMs = 200, maxMs = 450) {
     const ms = Math.floor(Math.random() * (maxMs - minMs + 1)) + minMs;
     return new Promise(resolve => setTimeout(resolve, ms));
   }
 
   /**
-   * Matchmaking API: Finds an opponent and creates a server session
+   * Finds an opponent based on player ELO or custom name for tournaments
    */
   async findMatch(playerData, gameMode = 'free', customOpponentName = null, tournId = null) {
-    await this._delay(CONFIG.GAMEPLAY.MATCHMAKING_MIN_DELAY_MS, CONFIG.GAMEPLAY.MATCHMAKING_MAX_DELAY_MS);
+    await this.delay(CONFIG.GAMEPLAY.MATCHMAKING_MIN_DELAY_MS, CONFIG.GAMEPLAY.MATCHMAKING_MAX_DELAY_MS);
 
     let opponent;
     if (customOpponentName) {
@@ -38,8 +34,7 @@ class MockServerAdapter {
         playstyle: 'UNPREDICTABLE'
       };
     } else {
-      // Find opponent close to player's ELO
-      const playerElo = playerData.eloRating || 1400;
+      const playerElo = playerData?.eloRating || 1400;
       const sorted = [...CONFIG.BOT_PROFILES].sort((a, b) => Math.abs(a.elo - playerElo) - Math.abs(b.elo - playerElo));
       const pool = sorted.slice(0, 4);
       opponent = { ...pool[Math.floor(Math.random() * pool.length)] };
@@ -70,11 +65,10 @@ class MockServerAdapter {
   }
 
   /**
-   * Submit Choice API: AI determines move based on combat strategy.
-   * Client NEVER authoritatively decides winner or coin rewards.
+   * Evaluates clash between player choice and AI opponent choice
    */
   async submitChoice(matchId, playerChoice) {
-    await this._delay(200, 500);
+    await this.delay(200, 450);
 
     const session = this.activeMatches.get(matchId);
     if (!session) {
@@ -125,7 +119,7 @@ class MockServerAdapter {
       matchId,
       playerChoice,
       opponentChoice,
-      result, // 'VICTORY' | 'DEFEAT' | 'DRAW'
+      result,
       rpsCoinsDelta,
       eloDelta,
       gameMode: session.gameMode,
@@ -137,7 +131,6 @@ class MockServerAdapter {
   _determineBotMove(playstyle, playerChoice) {
     const choices = ['rock', 'paper', 'scissors'];
     const counters = { rock: 'paper', paper: 'scissors', scissors: 'rock' };
-
     const roll = Math.random();
 
     switch (playstyle) {
@@ -169,7 +162,7 @@ class MockServerAdapter {
 
   _getExplanation(pChoice, oChoice, result) {
     if (result === 'DRAW') {
-      return `Both combatants locked ${pChoice.toUpperCase()}! Standoff.`;
+      return `Both duelists locked ${pChoice.toUpperCase()}! Standoff.`;
     }
     const capP = pChoice.toUpperCase();
     const capO = oChoice.toUpperCase();
@@ -181,61 +174,6 @@ class MockServerAdapter {
     if (oChoice === 'scissors' && pChoice === 'paper') return 'Enemy SCISSORS cut through your PAPER!';
     return `${capP} vs ${capO}`;
   }
-
-  /**
-   * Fetch Dynamic Competitive Leaderboard
-   * Integrates the real player directly into the sorted rankings based on live ELO rating!
-   */
-  async fetchLeaderboard() {
-    await this._delay(100, 250);
-    const p = store.getState().player;
-    const totalMatches = p.wins + p.losses + p.draws;
-    const playerWinRate = totalMatches > 0 ? Math.round((p.wins / totalMatches) * 100) : 0;
-
-    const allDuelists = [
-      ...CONFIG.BOT_PROFILES.map(b => ({
-        username: b.name,
-        avatar: b.avatar,
-        rankTier: b.rank,
-        elo: b.elo,
-        streak: b.streak,
-        winRate: b.winRate,
-        isPlayer: false
-      })),
-      {
-        username: p.username,
-        avatar: p.avatar,
-        rankTier: p.rankTier,
-        elo: p.eloRating,
-        streak: p.currentStreak,
-        winRate: playerWinRate,
-        isPlayer: true
-      }
-    ];
-
-    allDuelists.sort((a, b) => b.elo - a.elo);
-
-    return allDuelists.map((d, idx) => ({
-      rank: idx + 1,
-      ...d
-    }));
-  }
-
-  /**
-   * Fetch Tournaments API
-   */
-  async fetchTournaments() {
-    await this._delay(100, 200);
-    return store.getState().tournaments;
-  }
-
-  /**
-   * Join Tournament API
-   */
-  async joinTournament(tournId) {
-    await this._delay(180, 350);
-    return store.registerForTournament(tournId);
-  }
 }
 
-export const serverApi = new MockServerAdapter();
+export const battleEngine = new BattleEngine();

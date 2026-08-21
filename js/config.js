@@ -1,89 +1,94 @@
 /**
- * RPS - Game Configuration & Core Constants
- * Defines game modes (Free Play, RPS Coins, Tournaments), ranking tiers, cyber avatars, achievements, and bot profiles.
+ * RPS - Global Game Configuration & System Constants
+ * Single source of truth for combat rules, ELO tiers, audio synthesis specs,
+ * game modes, tournament parameters, and Supabase backend endpoints.
  */
 
 export const CONFIG = {
-  APP_NAME: 'RPS',
-  VERSION: '3.1.0-COMPETITIVE',
-
-  // Game Modes Configuration
-  GAME_MODES: {
-    FREE: {
-      id: 'free',
-      name: 'Free Play',
-      tagline: 'Quick 1v1 Match • No Coin Entry',
-      entryFee: 0,
-      winReward: 0,
-      lossPenalty: 0,
-      drawReward: 0,
-      badge: 'CASUAL'
-    },
-    COINS: {
-      id: 'coins',
-      name: 'RPS Coin Match',
-      tagline: 'Stakes Duel • Entry: 50 RPS Coins',
-      entryFee: 50,
-      winReward: 100,
-      lossPenalty: 50,
-      drawReward: 10,
-      badge: 'STAKES'
-    },
-    TOURNAMENT: {
-      id: 'tournament',
-      name: 'Tournaments',
-      tagline: '8-Player Bracket Knockout',
-      badge: 'COMPETITIVE'
-    }
+  SUPABASE: {
+    URL: 'https://rtpwocwkbotwhvjvvxni.supabase.co',
+    ANON_KEY: 'sb_publishable_DECDajc5QRpJjZSYZwtfDA_fguzUP3Y'
   },
 
-  // Gameplay & Economy Constants
   GAMEPLAY: {
     COUNTDOWN_SECONDS: 10,
     WIN_ELO_DELTA: 25,
     LOSS_ELO_DELTA: 15,
     DRAW_ELO_DELTA: 0,
+    MATCHMAKING_MIN_DELAY_MS: 300,
+    MATCHMAKING_MAX_DELAY_MS: 800,
     DAILY_BONUS_COINS: 250,
-    DAILY_BONUS_INTERVAL_MS: 24 * 60 * 60 * 1000, // 24 hours
-    MATCHMAKING_MIN_DELAY_MS: 500,
-    MATCHMAKING_MAX_DELAY_MS: 1500,
-    CLASH_DURATION_MS: 1600
+    DAILY_BONUS_INTERVAL_MS: 24 * 60 * 60 * 1000 // 24 Hours
   },
 
-  // 12 Cyber Avatars Available for Player Customization
-  AVATARS: [
-    { id: 'av_01', icon: '⚡', name: 'Cyber Bolt', description: 'High-voltage tactical duelist' },
-    { id: 'av_02', icon: '⚔️', name: 'Neon Blade', description: 'Precision sword-edge master' },
-    { id: 'av_03', icon: '💀', name: 'Glitch Reaper', description: 'Feared cyber underworld shadow' },
-    { id: 'av_04', icon: '🤖', name: 'Krypton Bot', description: 'Cold analytical calculation unit' },
-    { id: 'av_05', icon: '👾', name: 'Retro Invader', description: 'Classic 8-bit arcade spirit' },
-    { id: 'av_06', icon: '🌐', name: 'Zero Lag', description: 'Fiber-optic speed demon' },
-    { id: 'av_07', icon: '💥', name: 'Hyper Nova', description: 'Explosive cosmic kinetic burst' },
-    { id: 'av_08', icon: '👻', name: 'Pixel Ghost', description: 'Phasing through firewall defenses' },
-    { id: 'av_09', icon: '🛡️', name: 'Aegis Core', description: 'Impenetrable defense matrix' },
-    { id: 'av_10', icon: '🔮', name: 'Void Seer', description: 'Predicts enemy tactical choices' },
-    { id: 'av_11', icon: '🦅', name: 'Apex Falcon', description: 'High-altitude strategic combatant' },
-    { id: 'av_12', icon: '🐲', name: 'Cyber Drake', description: 'Mythic neon fire champion' }
-  ],
+  // Game Modes
+  GAME_MODES: {
+    FREE: {
+      id: 'free',
+      name: 'FREE PLAY',
+      badge: 'CASUAL',
+      description: 'Quick match with 0 coin stakes. Perfect for practicing and building ELO.',
+      entryFee: 0,
+      winReward: 0,
+      lossPenalty: 0,
+      drawReward: 0,
+      eloActive: true
+    },
+    COINS: {
+      id: 'coins',
+      name: 'RPS COIN DUEL',
+      badge: 'STAKES MATCH',
+      description: 'Wager 50 RPS Coins in intense 1v1 combat. Winner takes 100 RPS Coins!',
+      entryFee: 50,
+      winReward: 100,
+      lossPenalty: 50,
+      drawReward: 10,
+      eloActive: true
+    },
+    TOURNAMENT: {
+      id: 'tournament',
+      name: 'TOURNAMENT MATCH',
+      badge: 'COMPETITIVE',
+      description: '8-player knockout bracket with grand prize pools.',
+      entryFee: 0,
+      winReward: 0,
+      lossPenalty: 0,
+      drawReward: 0,
+      eloActive: true
+    }
+  },
 
-  // Ranks & ELO Hierarchy
   RANKS: [
-    { name: 'Bronze I', minElo: 0, maxElo: 999, badge: '🥉', color: '#cd7f32' },
-    { name: 'Silver I', minElo: 1000, maxElo: 1199, badge: '🥈', color: '#c0c0c0' },
-    { name: 'Gold I', minElo: 1200, maxElo: 1399, badge: '🥇', color: '#ffd700' },
-    { name: 'Platinum II', minElo: 1400, maxElo: 1599, badge: '💠', color: '#00f0ff' },
-    { name: 'Diamond I', minElo: 1600, maxElo: 1799, badge: '💎', color: '#b9f2ff' },
-    { name: 'Master', minElo: 1800, maxElo: 1999, badge: '👑', color: '#9d00ff' },
-    { name: 'Grandmaster', minElo: 2000, maxElo: 2299, badge: '⚡', color: '#ff0055' },
-    { name: 'Challenger', minElo: 2300, maxElo: 9999, badge: '🏆', color: '#00ff88' }
+    { name: 'Bronze I', minElo: 0, badge: '🥉', color: '#cd7f32' },
+    { name: 'Silver I', minElo: 1100, badge: '🥈', color: '#c0c0c0' },
+    { name: 'Gold I', minElo: 1250, badge: '🥇', color: '#ffd700' },
+    { name: 'Platinum II', minElo: 1400, badge: '💠', color: '#00f0ff' },
+    { name: 'Diamond I', minElo: 1600, badge: '💎', color: '#b9f2ff' },
+    { name: 'Master', minElo: 1850, badge: '🔥', color: '#ff0055' },
+    { name: 'Grandmaster', minElo: 2100, badge: '⚡', color: '#9d00ff' },
+    { name: 'Challenger', minElo: 2300, badge: '👑', color: '#ffffff' }
   ],
 
-  // Unlockable Achievements with Real Coin Rewards
+  AVATARS: [
+    { id: 'av_1', icon: '⚡', name: 'Volt Raider' },
+    { id: 'av_2', icon: '🤖', name: 'Cyber Android' },
+    { id: 'av_3', icon: '🌐', name: 'Zero Lag' },
+    { id: 'av_4', icon: '🗡️', name: 'Cyber Samurai' },
+    { id: 'av_5', icon: '👾', name: 'Pixel Ghost' },
+    { id: 'av_6', icon: '🦅', name: 'Neon Valkyrie' },
+    { id: 'av_7', icon: '💀', name: 'Glitch Reaper' },
+    { id: 'av_8', icon: '🔮', name: 'Void Walker' },
+    { id: 'av_9', icon: '🛡️', name: 'Aegis Sentinel' },
+    { id: 'av_10', icon: '🔥', name: 'Hyper Nova' },
+    { id: 'av_11', icon: '☣️', name: 'Krypton X' },
+    { id: 'av_12', icon: '🐍', name: 'Shadow Byte' }
+  ],
+
   ACHIEVEMENTS: [
     {
       id: 'ach_first_blood',
       title: 'First Blood',
-      description: 'Win your first competitive 1v1 RPS duel.',
+      description: 'Win your first competitive RPS duel.',
       rewardCoins: 100,
       icon: '🩸',
       conditionType: 'wins',
@@ -92,7 +97,7 @@ export const CONFIG = {
     {
       id: 'ach_triple_threat',
       title: 'Triple Threat',
-      description: 'Achieve a 3-match win streak.',
+      description: 'Reach a win streak of 3 consecutive victories.',
       rewardCoins: 200,
       icon: '🔥',
       conditionType: 'streak',
@@ -101,7 +106,7 @@ export const CONFIG = {
     {
       id: 'ach_ten_victories',
       title: 'Combat Veteran',
-      description: 'Accumulate 10 total duel victories.',
+      description: 'Achieve 10 total victories in the arena.',
       rewardCoins: 300,
       icon: '🎖️',
       conditionType: 'wins',
@@ -110,7 +115,7 @@ export const CONFIG = {
     {
       id: 'ach_rock_crusher',
       title: 'Bedrock Smasher',
-      description: 'Select Rock in 10 battles.',
+      description: 'Use Rock 10 times in combat.',
       rewardCoins: 150,
       icon: '🪨',
       conditionType: 'rock_moves',
@@ -119,7 +124,7 @@ export const CONFIG = {
     {
       id: 'ach_paper_master',
       title: 'Origami Master',
-      description: 'Select Paper in 10 battles.',
+      description: 'Use Paper 10 times in combat.',
       rewardCoins: 150,
       icon: '📄',
       conditionType: 'paper_moves',
@@ -128,7 +133,7 @@ export const CONFIG = {
     {
       id: 'ach_blade_runner',
       title: 'Blade Runner',
-      description: 'Select Scissors in 10 battles.',
+      description: 'Use Scissors 10 times in combat.',
       rewardCoins: 150,
       icon: '✂️',
       conditionType: 'scissors_moves',
@@ -137,7 +142,7 @@ export const CONFIG = {
     {
       id: 'ach_high_roller',
       title: 'High Roller',
-      description: 'Amass 2,500 total RPS Coins.',
+      description: 'Accumulate 2,500 total RPS Coins in your balance.',
       rewardCoins: 500,
       icon: '🪙',
       conditionType: 'coins',
@@ -146,7 +151,7 @@ export const CONFIG = {
     {
       id: 'ach_tournament_champ',
       title: 'Tournament Champion',
-      description: 'Win 1st place in any competitive tournament.',
+      description: 'Win 1st place in any 8-player bracket tournament.',
       rewardCoins: 1000,
       icon: '🏆',
       conditionType: 'tournament_win',
@@ -154,7 +159,6 @@ export const CONFIG = {
     }
   ],
 
-  // Initial Tournament Templates
   DEFAULT_TOURNAMENTS: [
     {
       id: 'tourn_cyber_clash',
@@ -164,7 +168,7 @@ export const CONFIG = {
       entryFee: 100,
       prizePool: 650,
       status: 'OPEN',
-      startTimeText: 'Ready to Launch',
+      startTimeText: 'Starts in 12m',
       isFeatured: true,
       registered: false,
       currentRound: 1,
@@ -174,12 +178,12 @@ export const CONFIG = {
     {
       id: 'tourn_neon_masters',
       name: 'NEON OPEN MASTERS',
-      format: '8-Player Bracket Knockout',
+      format: '8-Player Single Elimination',
       maxPlayers: 8,
       entryFee: 250,
       prizePool: 1800,
       status: 'OPEN',
-      startTimeText: 'Starts soon',
+      startTimeText: 'Starts in 45m',
       isFeatured: false,
       registered: false,
       currentRound: 1,
@@ -189,12 +193,12 @@ export const CONFIG = {
     {
       id: 'tourn_grand_apex',
       name: 'GRAND APEX SHOWDOWN',
-      format: '8-Player High Stakes',
+      format: '8-Player Single Elimination',
       maxPlayers: 8,
       entryFee: 500,
       prizePool: 3600,
       status: 'OPEN',
-      startTimeText: 'Starts tonight',
+      startTimeText: 'Starts in 2h 15m',
       isFeatured: false,
       registered: false,
       currentRound: 1,
@@ -203,17 +207,16 @@ export const CONFIG = {
     }
   ],
 
-  // Competitive Bot Roster for Sandbox Simulation
   BOT_PROFILES: [
-    { name: 'ZeroLag', avatar: '🌐', rank: 'Grandmaster', elo: 2180, streak: 12, winRate: 82, playstyle: 'COUNTER' },
-    { name: 'GlitchReaper', avatar: '💀', rank: 'Challenger', elo: 2350, streak: 9, winRate: 79, playstyle: 'AGGRESSIVE' },
-    { name: 'NeonValkyrie', avatar: '⚡', rank: 'Master', elo: 1920, streak: 7, winRate: 74, playstyle: 'UNPREDICTABLE' },
-    { name: 'CyberSamurai', avatar: '⚔️', rank: 'Diamond I', elo: 1740, streak: 4, winRate: 68, playstyle: 'PATTERN' },
-    { name: 'HyperNova', avatar: '💥', rank: 'Diamond I', elo: 1650, streak: 5, winRate: 66, playstyle: 'AGGRESSIVE' },
-    { name: 'KryptonX', avatar: '🤖', rank: 'Platinum II', elo: 1480, streak: 2, winRate: 59, playstyle: 'COUNTER' },
-    { name: 'PixelGhost', avatar: '👻', rank: 'Platinum II', elo: 1420, streak: 3, winRate: 55, playstyle: 'UNPREDICTABLE' },
-    { name: 'ShadowByte', avatar: '👾', rank: 'Gold I', elo: 1310, streak: 1, winRate: 52, playstyle: 'PATTERN' },
-    { name: 'AegisGuard', avatar: '🛡️', rank: 'Gold I', elo: 1250, streak: 2, winRate: 50, playstyle: 'DEFENSIVE' },
-    { name: 'VoidWalker', avatar: '🔮', rank: 'Silver I', elo: 1120, streak: 0, winRate: 48, playstyle: 'RANDOM' }
+    { name: 'GlitchReaper', avatar: '💀', rank: 'Challenger', elo: 2350, streak: 9, winRate: 88, playstyle: 'COUNTER' },
+    { name: 'ZeroLag', avatar: '🌐', rank: 'Grandmaster', elo: 2180, streak: 12, winRate: 82, playstyle: 'AGGRESSIVE' },
+    { name: 'NeonValkyrie', avatar: '🦅', rank: 'Master', elo: 1920, streak: 7, winRate: 75, playstyle: 'PATTERN' },
+    { name: 'CyberSamurai', avatar: '🗡️', rank: 'Diamond I', elo: 1740, streak: 4, winRate: 68, playstyle: 'DEFENSIVE' },
+    { name: 'HyperNova', avatar: '🔥', rank: 'Diamond I', elo: 1650, streak: 5, winRate: 64, playstyle: 'AGGRESSIVE' },
+    { name: 'KryptonX', avatar: '☣️', rank: 'Platinum II', elo: 1480, streak: 2, winRate: 58, playstyle: 'COUNTER' },
+    { name: 'PixelGhost', avatar: '👾', rank: 'Platinum II', elo: 1420, streak: 3, winRate: 54, playstyle: 'PATTERN' },
+    { name: 'ShadowByte', avatar: '🐍', rank: 'Gold I', elo: 1310, streak: 1, winRate: 50, playstyle: 'DEFENSIVE' },
+    { name: 'AegisGuard', avatar: '🛡️', rank: 'Gold I', elo: 1250, streak: 2, winRate: 48, playstyle: 'COUNTER' },
+    { name: 'VoidWalker', avatar: '🔮', rank: 'Silver I', elo: 1120, streak: 0, winRate: 42, playstyle: 'AGGRESSIVE' }
   ]
 };
