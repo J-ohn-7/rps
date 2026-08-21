@@ -238,62 +238,84 @@ export function onAuthStateChange(callback) {
 }
 
 // ============================================================================
-// PLAYER PROFILE & DATABASE SYNCHRONIZATION
+// PLAYER PROFILE & DATABASE SYNCHRONIZATION (AUTH.UID / USER_ID RLS)
 // ============================================================================
 
 /**
  * Ensures player record exists in Supabase for the authenticated user.
+ * Queries by players.user_id = auth.uid() and creates profile if missing.
  */
 export async function ensurePlayer(user, fallbackMeta = null) {
   if (!user || !user.id) throw new Error('Valid authenticated user is required');
 
-  const userId = user.id;
+  const authUid = user.id;
 
-  // Try to find player by id or player_key
+  // 1. Find player by user_id (matching auth.uid() under RLS)
   const { data: existing, error: selectError } = await supabase
     .from('players')
     .select('*')
-    .or(`id.eq.${userId},player_key.eq.${userId}`)
+    .eq('user_id', authUid)
     .maybeSingle();
 
   if (selectError) {
-    console.error('Error querying player profile:', selectError);
+    console.error('Error querying player profile by user_id:', selectError);
     throw selectError;
   }
 
   if (existing) return existing;
 
-  // Provision new player profile linked to auth.users.id
+  // 2. Fallback check for existing profile by id or player_key
+  const { data: legacy } = await supabase
+    .from('players')
+    .select('*')
+    .or(`id.eq.${authUid},player_key.eq.${authUid}`)
+    .maybeSingle();
+
+  if (legacy) {
+    if (!legacy.user_id) {
+      try {
+        await supabase.from('players').update({ user_id: authUid }).eq('id', legacy.id);
+        legacy.user_id = authUid;
+      } catch (e) {
+        console.warn('Could not update legacy user_id:', e);
+      }
+    }
+    return legacy;
+  }
+
+  // 3. Create profile if missing with user_id = auth.uid()
   const metadata = user.user_metadata || fallbackMeta || {};
   const cleanName = metadata.username || user.email?.split('@')[0] || 'CyberChallenger';
   const cleanAvatar = metadata.avatar || '⚡';
 
+  const newPlayer = {
+    user_id: authUid,
+    player_key: authUid,
+    username: cleanName,
+    avatar: cleanAvatar,
+    rps_coins: 1250,
+    elo_rating: 1450,
+    rank_tier: 'Platinum II',
+    wins: 0,
+    losses: 0,
+    draws: 0,
+    current_streak: 0,
+    best_streak: 0,
+    rock_moves: 0,
+    paper_moves: 0,
+    scissors_moves: 0,
+    joined_date: 'Season 1',
+    is_bot: false
+  };
+
   const { data, error } = await supabase
     .from('players')
-    .insert({
-      id: userId,
-      player_key: userId,
-      username: cleanName,
-      avatar: cleanAvatar,
-      rps_coins: 1250,
-      elo_rating: 1450,
-      rank_tier: 'Platinum II',
-      wins: 0,
-      losses: 0,
-      draws: 0,
-      current_streak: 0,
-      best_streak: 0,
-      rock_moves: 0,
-      paper_moves: 0,
-      scissors_moves: 0,
-      joined_date: 'Season 1',
-      is_bot: false
-    })
+    .insert(newPlayer)
     .select('*')
     .single();
 
   if (error) {
-    console.error('Error creating player profile:', error);
+    console.error('Error creating player profile with user_id:', error);
     throw error;
   }
 
@@ -304,15 +326,32 @@ export async function ensurePlayer(user, fallbackMeta = null) {
  * Ensures player settings exist in Supabase.
  */
 export async function ensureSettings(playerId) {
+  const { data: existing } = await supabase
+    .from('player_settings')
+    .select('*')
+    .eq('player_id', playerId)
+    .maybeSingle();
+
+  if (existing) return existing;
+
   const { data, error } = await supabase
     .from('player_settings')
-    .upsert({ player_id: playerId }, { onConflict: 'player_id' })
+    .insert({ player_id: playerId })
     .select('*')
     .single();
 
   if (error) {
-    console.error('Error ensuring player settings:', error);
-    throw error;
+    console.warn('Error ensuring player settings:', error);
+    return {
+      player_id: playerId,
+      sound_enabled: true,
+      sound_volume: 0.8,
+      music_enabled: true,
+      music_volume: 0.4,
+      vfx_enabled: true,
+      scanlines_enabled: true,
+      glitch_effects_enabled: true
+    };
   }
 
   return data;

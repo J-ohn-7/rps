@@ -62,7 +62,7 @@ class StateStore {
   }
 
   getPlayerKey() {
-    return this.state.player._dbId || this.state.authUser?.id || 'anonymous';
+    return this.state.player.userId || this.state.authUser?.id || this.state.player._dbId || 'anonymous';
   }
 
   /**
@@ -138,7 +138,8 @@ class StateStore {
       },
       joinedDate: p.joined_date || 'Season 1',
       playerId: p.id ? p.id.slice(0, 8).toUpperCase() : 'CYBER#7729',
-      _dbId: p.id
+      _dbId: p.id,
+      userId: p.user_id || this.state.authUser?.id
     };
 
     if (settings) {
