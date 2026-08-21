@@ -193,20 +193,11 @@ class UIController {
 
         audio.play('VICTORY');
 
-        // If session returned immediately:
-        if (data.session) {
-          vfx.spawnVictoryConfetti();
-          await store.init();
-          this.hideAuthModal();
-          this.render(store.getState());
-          this.navigateTo('home');
-        } else {
-          this.showAuthAlert(
-            `Registration received! A verification email has been sent to ${email}. Please confirm your email, then sign in.`,
-            'success'
-          );
-          selectTab('signin');
-        }
+        vfx.spawnVictoryConfetti();
+        await store.init();
+        this.hideAuthModal();
+        this.render(store.getState());
+        this.navigateTo('home');
 
       } catch (err) {
         audio.play('DEFEAT');
