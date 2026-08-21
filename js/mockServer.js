@@ -15,7 +15,7 @@ class MockServerAdapter {
   /**
    * Simulates network latency
    */
-  async _delay(minMs = 200, maxMs = 500) {
+  async _delay(minMs = 180, maxMs = 450) {
     const ms = Math.floor(Math.random() * (maxMs - minMs + 1)) + minMs;
     return new Promise(resolve => setTimeout(resolve, ms));
   }
@@ -23,7 +23,7 @@ class MockServerAdapter {
   /**
    * Matchmaking API: Finds an opponent and creates a server session
    */
-  async findMatch(playerData, isTournament = false, customOpponentName = null, tournId = null) {
+  async findMatch(playerData, gameMode = 'free', customOpponentName = null, tournId = null) {
     await this._delay(CONFIG.GAMEPLAY.MATCHMAKING_MIN_DELAY_MS, CONFIG.GAMEPLAY.MATCHMAKING_MAX_DELAY_MS);
 
     let opponent;
@@ -51,7 +51,7 @@ class MockServerAdapter {
       matchId,
       opponent,
       playerData,
-      isTournament,
+      gameMode,
       tournId,
       startTime: Date.now(),
       status: 'AWAITING_CHOICES'
@@ -63,7 +63,7 @@ class MockServerAdapter {
       success: true,
       matchId,
       opponent,
-      isTournament,
+      gameMode,
       tournId,
       serverTimestamp: Date.now()
     };
@@ -74,7 +74,7 @@ class MockServerAdapter {
    * Client NEVER authoritatively decides winner or coin rewards.
    */
   async submitChoice(matchId, playerChoice) {
-    await this._delay(250, 600);
+    await this._delay(200, 500);
 
     const session = this.activeMatches.get(matchId);
     if (!session) {
@@ -86,21 +86,31 @@ class MockServerAdapter {
 
     // Compute Result
     let result = 'DRAW';
-    let rpsCoinsDelta = CONFIG.GAMEPLAY.DRAW_REWARD_RPS_COINS;
+    let eloDelta = CONFIG.GAMEPLAY.DRAW_ELO_DELTA;
+    let rpsCoinsDelta = 0;
 
     if (playerChoice === opponentChoice) {
       result = 'DRAW';
-      rpsCoinsDelta = CONFIG.GAMEPLAY.DRAW_REWARD_RPS_COINS;
+      eloDelta = CONFIG.GAMEPLAY.DRAW_ELO_DELTA;
+      if (session.gameMode === 'coins') {
+        rpsCoinsDelta = CONFIG.GAME_MODES.COINS.drawReward;
+      }
     } else if (
       (playerChoice === 'rock' && opponentChoice === 'scissors') ||
       (playerChoice === 'paper' && opponentChoice === 'rock') ||
       (playerChoice === 'scissors' && opponentChoice === 'paper')
     ) {
       result = 'VICTORY';
-      rpsCoinsDelta = CONFIG.GAMEPLAY.WIN_REWARD_RPS_COINS;
+      eloDelta = CONFIG.GAMEPLAY.WIN_ELO_DELTA;
+      if (session.gameMode === 'coins') {
+        rpsCoinsDelta = CONFIG.GAME_MODES.COINS.winReward;
+      }
     } else {
       result = 'DEFEAT';
-      rpsCoinsDelta = -CONFIG.GAMEPLAY.LOSS_PENALTY_RPS_COINS;
+      eloDelta = -CONFIG.GAMEPLAY.LOSS_ELO_DELTA;
+      if (session.gameMode === 'coins') {
+        rpsCoinsDelta = -CONFIG.GAME_MODES.COINS.lossPenalty;
+      }
     }
 
     session.status = 'RESOLVED';
@@ -108,6 +118,7 @@ class MockServerAdapter {
     session.playerChoice = playerChoice;
     session.opponentChoice = opponentChoice;
     session.rpsCoinsDelta = rpsCoinsDelta;
+    session.eloDelta = eloDelta;
 
     return {
       success: true,
@@ -116,7 +127,8 @@ class MockServerAdapter {
       opponentChoice,
       result, // 'VICTORY' | 'DEFEAT' | 'DRAW'
       rpsCoinsDelta,
-      isTournament: session.isTournament,
+      eloDelta,
+      gameMode: session.gameMode,
       tournId: session.tournId,
       explanation: this._getExplanation(playerChoice, opponentChoice, result)
     };
@@ -125,32 +137,27 @@ class MockServerAdapter {
   _determineBotMove(playstyle, playerChoice) {
     const choices = ['rock', 'paper', 'scissors'];
     const counters = { rock: 'paper', paper: 'scissors', scissors: 'rock' };
-    const losers = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
 
     const roll = Math.random();
 
     switch (playstyle) {
       case 'COUNTER':
-        // 55% chance to predict player move, 45% random
         if (roll < 0.55 && playerChoice) {
           return counters[playerChoice];
         }
         return choices[Math.floor(Math.random() * choices.length)];
 
       case 'AGGRESSIVE':
-        // Favors Rock heavily (60%), 20% Scissors, 20% Paper
         if (roll < 0.60) return 'rock';
         if (roll < 0.80) return 'scissors';
         return 'paper';
 
       case 'DEFENSIVE':
-        // Favors Paper (60%), 20% Rock, 20% Scissors
         if (roll < 0.60) return 'paper';
         if (roll < 0.80) return 'rock';
         return 'scissors';
 
       case 'PATTERN':
-        // Tends towards Scissors
         if (roll < 0.50) return 'scissors';
         if (roll < 0.75) return 'rock';
         return 'paper';
@@ -180,7 +187,7 @@ class MockServerAdapter {
    * Integrates the real player directly into the sorted rankings based on live ELO rating!
    */
   async fetchLeaderboard() {
-    await this._delay(100, 300);
+    await this._delay(100, 250);
     const p = store.getState().player;
     const totalMatches = p.wins + p.losses + p.draws;
     const playerWinRate = totalMatches > 0 ? Math.round((p.wins / totalMatches) * 100) : 0;
@@ -206,10 +213,8 @@ class MockServerAdapter {
       }
     ];
 
-    // Sort by ELO descending
     allDuelists.sort((a, b) => b.elo - a.elo);
 
-    // Assign positions
     return allDuelists.map((d, idx) => ({
       rank: idx + 1,
       ...d
@@ -220,7 +225,7 @@ class MockServerAdapter {
    * Fetch Tournaments API
    */
   async fetchTournaments() {
-    await this._delay(100, 250);
+    await this._delay(100, 200);
     return store.getState().tournaments;
   }
 
@@ -228,7 +233,7 @@ class MockServerAdapter {
    * Join Tournament API
    */
   async joinTournament(tournId) {
-    await this._delay(200, 450);
+    await this._delay(180, 350);
     return store.registerForTournament(tournId);
   }
 }

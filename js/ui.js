@@ -1,7 +1,7 @@
 /**
  * RPS - UI Controller, Navigation Router & Interactive Platform Renderer
- * Manages responsive view transitions, tournament bracket modals, account control center drawers,
- * dynamic leaderboard rankings, daily login bonus timer, achievements, and HUD updates.
+ * Manages responsive view transitions, game mode selection, tournament bracket modals,
+ * consolidated account drawers, and HUD updates.
  */
 
 import { CONFIG } from './config.js';
@@ -23,6 +23,7 @@ class UIController {
   init() {
     this.bindNavigation();
     this.bindHomeEvents();
+    this.bindPlayModeEvents();
     this.bindGameEvents();
     this.bindTournamentsEvents();
     this.bindAccountEvents();
@@ -38,7 +39,7 @@ class UIController {
       }
     });
 
-    // Handle Custom Navigation Events (from Game rematch, etc.)
+    // Custom Navigation Listener
     window.addEventListener('rps:navigate', (e) => {
       if (e.detail?.page) {
         this.navigateTo(e.detail.page);
@@ -60,10 +61,10 @@ class UIController {
     this.closeAccountDrawer();
 
     // Update Nav links (Desktop HUD & Mobile Bottom HUD)
-    document.querySelectorAll('.nav-link, .mobile-nav-item').forEach(el => {
-      if (el.getAttribute('data-page') === pageId) {
+    document.querySelectorAll('[data-navigate]').forEach(el => {
+      if (el.getAttribute('data-navigate') === pageId && (el.classList.contains('nav-link') || el.classList.contains('mobile-nav-item'))) {
         el.classList.add('active');
-      } else {
+      } else if (el.classList.contains('nav-link') || el.classList.contains('mobile-nav-item')) {
         el.classList.remove('active');
       }
     });
@@ -79,9 +80,9 @@ class UIController {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    // Page-specific initializers
+    // Page initializers
     if (pageId === 'play') {
-      game.startMatchmaking();
+      game.showModeSelect();
     } else if (pageId === 'tournaments') {
       this.renderTournamentsPage();
     } else if (pageId === 'account') {
@@ -124,13 +125,11 @@ class UIController {
   renderHUD(state) {
     const p = state.player;
 
-    // Coin balance
     const coinEl = document.getElementById('hud-coin-amount');
     if (coinEl) {
       coinEl.textContent = p.rpsCoins.toLocaleString();
     }
 
-    // Account Avatar & Rank
     const avatarEl = document.getElementById('hud-account-avatar-char');
     if (avatarEl) {
       avatarEl.textContent = p.avatar || '⚡';
@@ -197,68 +196,11 @@ class UIController {
     if (winsEl) winsEl.textContent = `${p.wins}W / ${p.losses}L`;
     if (coinsEl) coinsEl.textContent = p.rpsCoins.toLocaleString();
 
-    // Render Daily Missions
-    this.renderHomeDailyMissions();
-
-    // Render Featured Tournament Banner
+    // Render Single Featured Event Banner
     this.renderHomeFeaturedTournament();
 
     // Render Recent Matches
     this.renderRecentBattlesFeed('home-recent-battles-list');
-
-    // Render Top 3 Ladder Preview
-    this.renderHomeLeaderboardPreview();
-  }
-
-  renderHomeDailyMissions() {
-    const container = document.getElementById('home-daily-missions-list');
-    if (!container) return;
-
-    const state = store.getState();
-    container.innerHTML = CONFIG.DAILY_MISSIONS.map(dm => {
-      const entry = state.dailyMissions[dm.id] || { progress: 0, completed: false, claimed: false };
-      const pct = Math.min(100, Math.round((entry.progress / dm.target) * 100));
-
-      let actionHtml = '';
-      if (entry.claimed) {
-        actionHtml = `<span class="badge-claimed">✓ CLAIMED</span>`;
-      } else if (entry.completed) {
-        actionHtml = `<button class="btn btn-primary btn-sm dm-claim-btn" data-dm-id="${dm.id}">CLAIM +${dm.rewardCoins} RPS</button>`;
-      } else {
-        actionHtml = `<span class="dm-progress-text">${entry.progress}/${dm.target}</span>`;
-      }
-
-      return `
-        <div class="mission-card ${entry.completed ? 'completed' : ''}">
-          <div class="mission-info">
-            <div class="mission-title-row">
-              <span class="mission-title">${dm.title}</span>
-              <span class="mission-reward">+${dm.rewardCoins} RPS</span>
-            </div>
-            <div class="mission-desc">${dm.description}</div>
-            <div class="mission-progress-track">
-              <div class="mission-progress-fill" style="width: ${pct}%;"></div>
-            </div>
-          </div>
-          <div class="mission-action">
-            ${actionHtml}
-          </div>
-        </div>
-      `;
-    }).join('');
-
-    // Bind Claim Buttons
-    container.querySelectorAll('.dm-claim-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-dm-id');
-        const res = store.claimDailyMission(id);
-        if (res.success) {
-          audio.play('VICTORY');
-          vfx.spawnVictoryConfetti();
-          this.renderHomePage();
-        }
-      });
-    });
   }
 
   renderHomeFeaturedTournament() {
@@ -271,7 +213,7 @@ class UIController {
 
     let actionBtnHtml = '';
     if (featured.status === 'COMPLETED') {
-      actionBtnHtml = `<button class="btn btn-ghost btn-sm" disabled>TOURNAMENT CONCLUDED</button>`;
+      actionBtnHtml = `<button class="btn btn-ghost btn-sm" disabled>CONCLUDED</button>`;
     } else if (featured.registered) {
       actionBtnHtml = `
         <button class="btn btn-primary btn-sm" id="home-tourn-view-bracket-btn">
@@ -338,41 +280,15 @@ class UIController {
     }
   }
 
-  async renderHomeLeaderboardPreview() {
-    const previewContainer = document.getElementById('home-leaderboard-preview');
-    if (!previewContainer) return;
-
-    const list = await serverApi.fetchLeaderboard();
-    const top3 = list.slice(0, 3);
-
-    previewContainer.innerHTML = top3.map((p, idx) => {
-      const medals = ['🥇', '🥈', '🥉'];
-      const glowClasses = ['gold-glow', 'silver-glow', 'bronze-glow'];
-      return `
-        <div class="battle-row ${glowClasses[idx]}">
-          <div class="battle-players">
-            <span style="font-size:1.15rem;">${medals[idx]}</span>
-            <span style="font-size:1.15rem;">${p.avatar}</span>
-            <span class="player-tag ${p.isPlayer ? 'highlight-player' : ''}">${p.username} ${p.isPlayer ? '(YOU)' : ''}</span>
-          </div>
-          <div class="battle-outcome">
-            <span class="outcome-badge win">${p.winRate}% WR</span>
-            <span class="coin-amount" style="color:var(--neon-cyan);font-size:0.85rem;">${p.elo} ELO</span>
-          </div>
-        </div>
-      `;
-    }).join('');
-  }
-
   renderRecentBattlesFeed(containerId) {
     const container = document.getElementById(containerId);
     if (!container) return;
 
     const state = store.getState();
-    const battles = state.gameHistory.slice(0, 4);
+    const battles = state.gameHistory.slice(0, 5);
 
     if (battles.length === 0) {
-      container.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:1.5rem 1rem;font-size:0.9rem;">No matches played yet. Click "Play RPS Now" to duel!</div>`;
+      container.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:1.5rem 1rem;font-size:0.9rem;">No matches played yet. Click "Play RPS" to duel!</div>`;
       return;
     }
 
@@ -386,6 +302,8 @@ class UIController {
       const p1ChoiceIcon = icons[b.choice1] || '';
       const p2ChoiceIcon = icons[b.choice2] || '';
 
+      const modeTag = b.mode === 'coins' ? '<span class="meta-pill" style="color:var(--neon-amber);">🪙 COINS</span>' : (b.mode === 'tournament' ? '<span class="meta-pill" style="color:var(--neon-purple);">🏆 TOURNAMENT</span>' : '<span class="meta-pill">FREE</span>');
+
       return `
         <div class="battle-row">
           <div class="battle-players">
@@ -394,9 +312,10 @@ class UIController {
             <span class="player-tag">${b.player2} <small style="opacity:0.7;">${p2ChoiceIcon}</small></span>
           </div>
           <div class="battle-outcome">
+            ${modeTag}
             <span class="outcome-badge ${badgeClass}">${badgeText}</span>
-            <span class="coin-amount" style="color:${b.rpsCoinsDelta >= 0 ? 'var(--neon-green)' : 'var(--neon-crimson)'};font-size:0.85rem;">
-              ${b.rpsCoinsDelta >= 0 ? '+' : ''}${b.rpsCoinsDelta} RPS
+            <span class="coin-amount" style="color:${b.rpsCoinsDelta > 0 ? 'var(--neon-green)' : (b.rpsCoinsDelta < 0 ? 'var(--neon-crimson)' : 'var(--text-muted)')};font-size:0.85rem;">
+              ${b.rpsCoinsDelta > 0 ? '+' : ''}${b.rpsCoinsDelta} RPS
             </span>
             <span class="battle-time">${b.time}</span>
           </div>
@@ -413,8 +332,35 @@ class UIController {
   }
 
   // ==========================================================================
-  // PLAY ARENA EVENTS
+  // PLAY PAGE & GAME MODE SELECTION
   // ==========================================================================
+
+  bindPlayModeEvents() {
+    const freePlayBtn = document.getElementById('mode-card-free');
+    if (freePlayBtn) {
+      freePlayBtn.addEventListener('click', () => game.startFreePlay());
+    }
+
+    const coinMatchBtn = document.getElementById('mode-card-coins');
+    if (coinMatchBtn) {
+      coinMatchBtn.addEventListener('click', () => game.startCoinMatch());
+    }
+
+    const tournModeBtn = document.getElementById('mode-card-tournament');
+    if (tournModeBtn) {
+      tournModeBtn.addEventListener('click', () => this.navigateTo('tournaments'));
+    }
+
+    const returnModeSelectBtn = document.getElementById('return-mode-select-btn');
+    if (returnModeSelectBtn) {
+      returnModeSelectBtn.addEventListener('click', () => game.showModeSelect());
+    }
+
+    const cancelMatchmakingBtn = document.getElementById('cancel-matchmaking-btn');
+    if (cancelMatchmakingBtn) {
+      cancelMatchmakingBtn.addEventListener('click', () => game.showModeSelect());
+    }
+  }
 
   bindGameEvents() {
     document.querySelectorAll('.choice-card').forEach(card => {
@@ -445,18 +391,14 @@ class UIController {
     if (!container) return;
 
     let list = state.tournaments;
-    if (this.currentTournamentFilter === 'OPEN') {
-      list = list.filter(t => !t.registered && t.status !== 'COMPLETED');
-    } else if (this.currentTournamentFilter === 'LIVE') {
+    if (this.currentTournamentFilter === 'LIVE') {
       list = list.filter(t => t.status === 'IN_PROGRESS');
-    } else if (this.currentTournamentFilter === 'MY') {
-      list = list.filter(t => t.registered);
     } else if (this.currentTournamentFilter === 'COMPLETED') {
       list = list.filter(t => t.status === 'COMPLETED');
     }
 
     if (list.length === 0) {
-      container.innerHTML = `<div style="grid-column: 1/-1; text-align:center; padding: 2rem; color:var(--text-muted);">No tournaments matching filter.</div>`;
+      container.innerHTML = `<div style="grid-column: 1/-1; text-align:center; padding: 2rem; color:var(--text-muted);">No tournaments in this category.</div>`;
       return;
     }
 
@@ -674,7 +616,7 @@ class UIController {
           <!-- Round 1: Quarterfinals -->
           <div class="bracket-column">
             <div class="bracket-round-header">QUARTERFINALS</div>
-            ${b.round1.map((m, idx) => `
+            ${b.round1.map((m) => `
               <div class="bracket-match-box ${m.status === 'COMPLETED' ? 'completed' : ''}">
                 <div class="bracket-slot ${m.winner === m.p1 ? 'winner' : ''} ${m.p1 === state.player.username ? 'player-slot' : ''}">
                   <span>${m.p1 || 'TBD'}</span>
@@ -708,7 +650,7 @@ class UIController {
           <!-- Round 3: Grand Finals -->
           <div class="bracket-column">
             <div class="bracket-round-header">GRAND FINALS</div>
-            ${b.round3.map((m, idx) => `
+            ${b.round3.map((m) => `
               <div class="bracket-match-box ${m.status === 'COMPLETED' ? 'completed' : ''}" style="margin-top:6rem;">
                 <div class="bracket-slot ${m.winner === m.p1 ? 'winner' : ''} ${m.p1 === state.player.username ? 'player-slot' : ''}">
                   <span>${m.p1 || 'TBD'}</span>
@@ -738,7 +680,7 @@ class UIController {
   }
 
   // ==========================================================================
-  // ACCOUNT CONTROL CENTER & MODAL DRAWERS
+  // ACCOUNT CONTROL CENTER & CONSOLIDATED DRAWERS
   // ==========================================================================
 
   renderAccountPage() {
@@ -761,7 +703,6 @@ class UIController {
   }
 
   bindAccountEvents() {
-    // Menu Card Clicks -> Open Respective Drawers
     document.querySelectorAll('[data-account-drawer]').forEach(card => {
       card.addEventListener('click', () => {
         const drawerId = card.getAttribute('data-account-drawer');
@@ -769,7 +710,6 @@ class UIController {
       });
     });
 
-    // Close Drawer Buttons
     document.querySelectorAll('.close-drawer-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         this.closeAccountDrawer();
@@ -784,7 +724,6 @@ class UIController {
     const overlay = document.getElementById('drawer-overlay');
     if (overlay) overlay.classList.add('active');
 
-    // Hide all drawers, show active
     document.querySelectorAll('.account-drawer').forEach(d => d.classList.remove('active'));
     const targetDrawer = document.getElementById(`drawer-${drawerId}`);
     if (targetDrawer) {
@@ -807,14 +746,11 @@ class UIController {
       case 'profile':
         this._renderProfileDrawer(p);
         break;
-      case 'analytics':
-        this._renderAnalyticsDrawer(p);
+      case 'rank-stats':
+        this._renderRankStatsDrawer(p);
         break;
       case 'history':
         this.renderRecentBattlesFeed('drawer-full-history-list');
-        break;
-      case 'ladder':
-        this._renderLadderDrawer(p);
         break;
       case 'coins':
         this._renderCoinsDrawer(p, state);
@@ -826,7 +762,7 @@ class UIController {
         this._renderSettingsDrawer(state.settings);
         break;
       case 'guide':
-        // Guide is static HTML in drawer
+        // Static content
         break;
     }
   }
@@ -867,17 +803,19 @@ class UIController {
     }
   }
 
-  _renderAnalyticsDrawer(p) {
+  _renderRankStatsDrawer(p) {
     const total = p.wins + p.losses + p.draws;
     const wr = total > 0 ? Math.round((p.wins / total) * 100) : 0;
 
-    const wrEl = document.getElementById('analytics-winrate-num');
-    const totalEl = document.getElementById('analytics-total-matches');
-    const winsEl = document.getElementById('analytics-wins-num');
-    const lossesEl = document.getElementById('analytics-losses-num');
-    const drawsEl = document.getElementById('analytics-draws-num');
-    const streakEl = document.getElementById('analytics-current-streak');
-    const bestStreakEl = document.getElementById('analytics-best-streak');
+    const wrEl = document.getElementById('stats-winrate-num');
+    const totalEl = document.getElementById('stats-total-matches');
+    const winsEl = document.getElementById('stats-wins-num');
+    const lossesEl = document.getElementById('stats-losses-num');
+    const drawsEl = document.getElementById('stats-draws-num');
+    const streakEl = document.getElementById('stats-current-streak');
+    const bestStreakEl = document.getElementById('stats-best-streak');
+    const eloEl = document.getElementById('stats-elo-num');
+    const rankBadgeEl = document.getElementById('stats-rank-badge');
 
     if (wrEl) wrEl.textContent = `${wr}%`;
     if (totalEl) totalEl.textContent = total;
@@ -886,6 +824,8 @@ class UIController {
     if (drawsEl) drawsEl.textContent = p.draws;
     if (streakEl) streakEl.textContent = p.currentStreak;
     if (bestStreakEl) bestStreakEl.textContent = p.bestStreak;
+    if (eloEl) eloEl.textContent = `${p.eloRating} ELO`;
+    if (rankBadgeEl) rankBadgeEl.textContent = p.rankTier;
 
     // Move usage distribution
     const moves = p.moveStats || { rock: 0, paper: 0, scissors: 0 };
@@ -907,27 +847,26 @@ class UIController {
     if (rPctEl) rPctEl.textContent = `${rockPct}% (${moves.rock})`;
     if (pPctEl) pPctEl.textContent = `${paperPct}% (${moves.paper})`;
     if (sPctEl) sPctEl.textContent = `${scissorsPct}% (${moves.scissors})`;
-  }
 
-  _renderLadderDrawer(p) {
+    // Render Season 1 League Tiers
     const listContainer = document.getElementById('ladder-tiers-list');
-    if (!listContainer) return;
-
-    listContainer.innerHTML = CONFIG.RANKS.slice().reverse().map(rank => {
-      const isCurrent = p.rankTier === rank.name;
-      return `
-        <div class="ladder-tier-row ${isCurrent ? 'current-player-tier' : ''}">
-          <div style="display:flex;align-items:center;gap:0.75rem;">
-            <span style="font-size:1.5rem;">${rank.badge}</span>
-            <div>
-              <div style="font-size:1.1rem;font-weight:900;color:${rank.color};">${rank.name}</div>
-              <div style="font-size:0.75rem;color:var(--text-muted);font-family:var(--font-mono);">${rank.minElo}+ ELO Rating</div>
+    if (listContainer) {
+      listContainer.innerHTML = CONFIG.RANKS.slice().reverse().map(rank => {
+        const isCurrent = p.rankTier === rank.name;
+        return `
+          <div class="ladder-tier-row ${isCurrent ? 'current-player-tier' : ''}">
+            <div style="display:flex;align-items:center;gap:0.75rem;">
+              <span style="font-size:1.5rem;">${rank.badge}</span>
+              <div>
+                <div style="font-size:1.1rem;font-weight:900;color:${rank.color};">${rank.name}</div>
+                <div style="font-size:0.75rem;color:var(--text-muted);font-family:var(--font-mono);">${rank.minElo}+ ELO Rating</div>
+              </div>
             </div>
+            ${isCurrent ? '<span class="tier-you-badge">YOUR RANK</span>' : ''}
           </div>
-          ${isCurrent ? '<span class="tier-you-badge">YOUR RANK</span>' : ''}
-        </div>
-      `;
-    }).join('');
+        `;
+      }).join('');
+    }
   }
 
   _renderCoinsDrawer(p, state) {

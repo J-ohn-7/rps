@@ -1,25 +1,52 @@
 /**
  * RPS - Game Configuration & Core Constants
- * Defines gameplay economy, ranking tiers, cyber avatars, achievements, daily missions, and bot profiles.
+ * Defines game modes (Free Play, RPS Coins, Tournaments), ranking tiers, cyber avatars, achievements, and bot profiles.
  */
 
 export const CONFIG = {
   APP_NAME: 'RPS',
-  VERSION: '3.0.0-COMPETITIVE',
+  VERSION: '3.1.0-COMPETITIVE',
 
-  // Gameplay & Economy Constants (RPS Coins)
+  // Game Modes Configuration
+  GAME_MODES: {
+    FREE: {
+      id: 'free',
+      name: 'Free Play',
+      tagline: 'Quick 1v1 Match • No Coin Entry',
+      entryFee: 0,
+      winReward: 0,
+      lossPenalty: 0,
+      drawReward: 0,
+      badge: 'CASUAL'
+    },
+    COINS: {
+      id: 'coins',
+      name: 'RPS Coin Match',
+      tagline: 'Stakes Duel • Entry: 50 RPS Coins',
+      entryFee: 50,
+      winReward: 100,
+      lossPenalty: 50,
+      drawReward: 10,
+      badge: 'STAKES'
+    },
+    TOURNAMENT: {
+      id: 'tournament',
+      name: 'Tournaments',
+      tagline: '8-Player Bracket Knockout',
+      badge: 'COMPETITIVE'
+    }
+  },
+
+  // Gameplay & Economy Constants
   GAMEPLAY: {
     COUNTDOWN_SECONDS: 10,
-    WIN_REWARD_RPS_COINS: 100,
-    LOSS_PENALTY_RPS_COINS: 50,
-    DRAW_REWARD_RPS_COINS: 15,
     WIN_ELO_DELTA: 25,
     LOSS_ELO_DELTA: 15,
     DRAW_ELO_DELTA: 0,
     DAILY_BONUS_COINS: 250,
     DAILY_BONUS_INTERVAL_MS: 24 * 60 * 60 * 1000, // 24 hours
-    MATCHMAKING_MIN_DELAY_MS: 600,
-    MATCHMAKING_MAX_DELAY_MS: 1800,
+    MATCHMAKING_MIN_DELAY_MS: 500,
+    MATCHMAKING_MAX_DELAY_MS: 1500,
     CLASH_DURATION_MS: 1600
   },
 
@@ -127,34 +154,6 @@ export const CONFIG = {
     }
   ],
 
-  // Daily Missions System
-  DAILY_MISSIONS: [
-    {
-      id: 'dm_01',
-      title: 'Daily Warrior',
-      description: 'Complete 3 competitive duels.',
-      target: 3,
-      rewardCoins: 150,
-      type: 'matches_played'
-    },
-    {
-      id: 'dm_02',
-      title: 'Precision Striker',
-      description: 'Win 2 matches using Rock or Scissors.',
-      target: 2,
-      rewardCoins: 120,
-      type: 'rock_scissors_wins'
-    },
-    {
-      id: 'dm_03',
-      title: 'Streak Builder',
-      description: 'Achieve a 2-match winning streak.',
-      target: 2,
-      rewardCoins: 150,
-      type: 'streak'
-    }
-  ],
-
   // Initial Tournament Templates
   DEFAULT_TOURNAMENTS: [
     {
@@ -164,11 +163,11 @@ export const CONFIG = {
       maxPlayers: 8,
       entryFee: 100,
       prizePool: 650,
-      status: 'OPEN', // OPEN | IN_PROGRESS | COMPLETED
+      status: 'OPEN',
       startTimeText: 'Ready to Launch',
       isFeatured: true,
       registered: false,
-      currentRound: 1, // 1: Quarterfinals, 2: Semifinals, 3: Grand Finals
+      currentRound: 1,
       bracket: null,
       winner: null
     },

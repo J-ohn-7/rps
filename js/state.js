@@ -34,19 +34,19 @@ const INITIAL_DEFAULT_STATE = {
     glitchEffectsEnabled: true
   },
   gameHistory: [
-    { id: 'b_01', player1: 'CyberChallenger', choice1: 'rock', player2: 'NeonValkyrie', choice2: 'scissors', winner: 'CyberChallenger', time: '5m ago', rpsCoinsDelta: 100, eloDelta: 25 },
-    { id: 'b_02', player1: 'ZeroLag', choice1: 'paper', player2: 'ShadowByte', choice2: 'rock', winner: 'ZeroLag', time: '12m ago', rpsCoinsDelta: 100, eloDelta: 25 },
-    { id: 'b_03', player1: 'CyberSamurai', choice1: 'scissors', player2: 'KryptonX', choice2: 'paper', winner: 'CyberSamurai', time: '18m ago', rpsCoinsDelta: 100, eloDelta: 25 },
-    { id: 'b_04', player1: 'GlitchReaper', choice1: 'rock', player2: 'CyberChallenger', choice2: 'scissors', winner: 'GlitchReaper', time: '30m ago', rpsCoinsDelta: -50, eloDelta: -15 }
+    { id: 'b_01', player1: 'CyberChallenger', choice1: 'rock', player2: 'NeonValkyrie', choice2: 'scissors', winner: 'CyberChallenger', time: '5m ago', rpsCoinsDelta: 100, eloDelta: 25, mode: 'coins' },
+    { id: 'b_02', player1: 'ZeroLag', choice1: 'paper', player2: 'ShadowByte', choice2: 'rock', winner: 'ZeroLag', time: '12m ago', rpsCoinsDelta: 0, eloDelta: 25, mode: 'free' },
+    { id: 'b_03', player1: 'CyberSamurai', choice1: 'scissors', player2: 'KryptonX', choice2: 'paper', winner: 'CyberSamurai', time: '18m ago', rpsCoinsDelta: 100, eloDelta: 25, mode: 'coins' },
+    { id: 'b_04', player1: 'GlitchReaper', choice1: 'rock', player2: 'CyberChallenger', choice2: 'scissors', winner: 'GlitchReaper', time: '30m ago', rpsCoinsDelta: -50, eloDelta: -15, mode: 'coins' }
   ],
   tournaments: JSON.parse(JSON.stringify(CONFIG.DEFAULT_TOURNAMENTS)),
   tournamentHistory: [
     {
       id: 'th_01',
-      tournamentName: 'WEEKLY SHOWDOWN #12',
+      tournamentName: 'CYBER CLASH #01',
       date: 'Yesterday',
       placement: '1st Place 🏆',
-      winnings: 1500,
+      winnings: 650,
       status: 'Claimed'
     }
   ],
@@ -59,11 +59,6 @@ const INITIAL_DEFAULT_STATE = {
     ach_blade_runner: { unlocked: false, claimed: false },
     ach_high_roller: { unlocked: false, claimed: false },
     ach_tournament_champ: { unlocked: false, claimed: false }
-  },
-  dailyMissions: {
-    dm_01: { progress: 1, completed: false, claimed: false },
-    dm_02: { progress: 1, completed: false, claimed: false },
-    dm_03: { progress: 2, completed: true, claimed: false }
   },
   lastDailyBonusClaimTime: 0 // 0 means player can claim immediately
 };
@@ -86,8 +81,7 @@ class StateStore {
           ...parsed,
           player: { ...INITIAL_DEFAULT_STATE.player, ...(parsed.player || {}) },
           settings: { ...INITIAL_DEFAULT_STATE.settings, ...(parsed.settings || {}) },
-          achievements: { ...INITIAL_DEFAULT_STATE.achievements, ...(parsed.achievements || {}) },
-          dailyMissions: { ...INITIAL_DEFAULT_STATE.dailyMissions, ...(parsed.dailyMissions || {}) }
+          achievements: { ...INITIAL_DEFAULT_STATE.achievements, ...(parsed.achievements || {}) }
         };
       }
     } catch (e) {
@@ -180,7 +174,7 @@ class StateStore {
 
   // --- MATCH RESOLUTION & PROGRESSION ---
 
-  recordMatchResult(result, opponentName, playerChoice, opponentChoice, rpsCoinsDelta, isTournament = false, tournId = null) {
+  recordMatchResult(result, opponentName, playerChoice, opponentChoice, rpsCoinsDelta, eloDelta, gameMode = 'free', isTournament = false, tournId = null) {
     const p = this.state.player;
 
     // Track move statistics
@@ -188,25 +182,25 @@ class StateStore {
       p.moveStats[playerChoice] = (p.moveStats[playerChoice] || 0) + 1;
     }
 
-    let eloDelta = 0;
     if (result === 'VICTORY') {
       p.wins += 1;
       p.currentStreak += 1;
       if (p.currentStreak > p.bestStreak) {
         p.bestStreak = p.currentStreak;
       }
-      eloDelta = CONFIG.GAMEPLAY.WIN_ELO_DELTA;
     } else if (result === 'DEFEAT') {
       p.losses += 1;
       p.currentStreak = 0;
-      eloDelta = -CONFIG.GAMEPLAY.LOSS_PENALTY_RPS_COINS ? -CONFIG.GAMEPLAY.LOSS_ELO_DELTA : -15;
     } else {
       p.draws += 1;
-      eloDelta = CONFIG.GAMEPLAY.DRAW_ELO_DELTA;
     }
 
-    this.updateRpsCoins(rpsCoinsDelta);
-    this.updateElo(eloDelta);
+    if (rpsCoinsDelta !== 0) {
+      this.updateRpsCoins(rpsCoinsDelta);
+    }
+    if (eloDelta !== 0) {
+      this.updateElo(eloDelta);
+    }
 
     // Record into match history
     const matchRecord = {
@@ -219,21 +213,13 @@ class StateStore {
       time: 'Just now',
       rpsCoinsDelta,
       eloDelta,
+      mode: gameMode,
       isTournament
     };
 
     this.state.gameHistory.unshift(matchRecord);
     if (this.state.gameHistory.length > 30) {
       this.state.gameHistory.pop();
-    }
-
-    // Update Daily Missions
-    this._updateDailyMissionProgress('matches_played', 1);
-    if (result === 'VICTORY' && (playerChoice === 'rock' || playerChoice === 'scissors')) {
-      this._updateDailyMissionProgress('rock_scissors_wins', 1);
-    }
-    if (p.currentStreak >= 2) {
-      this._updateDailyMissionProgress('streak', p.currentStreak);
     }
 
     // Check Achievements
@@ -245,43 +231,6 @@ class StateStore {
     }
 
     this.notify();
-  }
-
-  // --- DAILY MISSIONS PROGRESSION ---
-
-  _updateDailyMissionProgress(type, amount) {
-    CONFIG.DAILY_MISSIONS.forEach(dm => {
-      if (dm.type === type) {
-        const entry = this.state.dailyMissions[dm.id] || { progress: 0, completed: false, claimed: false };
-        if (!entry.completed) {
-          if (type === 'streak') {
-            entry.progress = Math.max(entry.progress, amount);
-          } else {
-            entry.progress += amount;
-          }
-          if (entry.progress >= dm.target) {
-            entry.progress = dm.target;
-            entry.completed = true;
-          }
-          this.state.dailyMissions[dm.id] = entry;
-        }
-      }
-    });
-  }
-
-  claimDailyMission(missionId) {
-    const mission = CONFIG.DAILY_MISSIONS.find(m => m.id === missionId);
-    const entry = this.state.dailyMissions[missionId];
-
-    if (!mission || !entry || !entry.completed || entry.claimed) {
-      return { success: false, error: 'Mission cannot be claimed' };
-    }
-
-    entry.claimed = true;
-    this.updateRpsCoins(mission.rewardCoins);
-    this.notify();
-
-    return { success: true, reward: mission.rewardCoins };
   }
 
   // --- ACHIEVEMENTS CHECKING & CLAIMING ---
@@ -357,7 +306,7 @@ class StateStore {
     tourn.status = 'IN_PROGRESS';
     tourn.currentRound = 1;
 
-    // Generate simulated 8-Player Bracket with Player
+    // Generate 8-Player Bracket with Player
     tourn.bracket = this._generateBracket(this.state.player.username);
 
     this.notify();
@@ -365,7 +314,6 @@ class StateStore {
   }
 
   _generateBracket(playerName) {
-    // Pick 7 distinct bots from roster
     const bots = CONFIG.BOT_PROFILES.slice(0, 7).sort(() => Math.random() - 0.5);
 
     return {

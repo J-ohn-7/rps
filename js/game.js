@@ -1,6 +1,6 @@
 /**
  * RPS - Core Game Controller & Match State Machine
- * Orchestrates Matchmaking Queue -> 10s Selection Countdown -> Choice Lock -> Clash Sequence -> Result Resolution.
+ * Orchestrates Mode Selection -> Matchmaking Queue -> 10s Selection Countdown -> Choice Lock -> Clash -> Result.
  */
 
 import { CONFIG } from './config.js';
@@ -18,36 +18,55 @@ class GameController {
     this.countdownTimer = null;
     this.timeLeft = 10;
     this.isResolving = false;
-    this.isTournamentMatch = false;
+    this.gameMode = 'free'; // 'free' | 'coins' | 'tournament'
     this.tournamentId = null;
   }
 
   /**
-   * Starts Standard Ranked Matchmaking
+   * Initializes the Play view to Mode Selection screen
    */
-  async startMatchmaking() {
+  showModeSelect() {
     this.resetState();
-    this.isTournamentMatch = false;
+    const modeSelectScreen = document.getElementById('play-mode-select-screen');
+    const matchScreen = document.getElementById('game-matchmaking-screen');
+    const arenaScreen = document.getElementById('game-arena-screen');
+
+    if (modeSelectScreen) modeSelectScreen.style.display = 'flex';
+    if (matchScreen) matchScreen.classList.remove('active');
+    if (arenaScreen) arenaScreen.style.display = 'none';
+  }
+
+  /**
+   * Starts Free Play Mode (0 Coins, ELO Rating active)
+   */
+  startFreePlay() {
+    this.gameMode = 'free';
     this.tournamentId = null;
     audio.play('UI_CLICK');
+    this.startMatchmaking();
+  }
 
-    this._toggleView('matchmaking');
-    this._setMatchmakingStatus('SEARCHING FOR OPPONENT...', 'Finding an active online challenger in your rank tier...');
-
-    try {
-      const matchData = await serverApi.findMatch(store.getState().player);
-      this._handleMatchFound(matchData);
-    } catch (err) {
-      console.error('Matchmaking error:', err);
+  /**
+   * Starts RPS Coins Stakes Match (50 RPS Entry)
+   */
+  startCoinMatch() {
+    const p = store.getState().player;
+    if (p.rpsCoins < CONFIG.GAME_MODES.COINS.entryFee) {
+      alert(`Insufficient RPS Coins. A Coin Duel requires ${CONFIG.GAME_MODES.COINS.entryFee} RPS Coins.`);
+      return;
     }
+
+    this.gameMode = 'coins';
+    this.tournamentId = null;
+    audio.play('UI_CLICK');
+    this.startMatchmaking();
   }
 
   /**
    * Starts a Specific Tournament Match
    */
-  async startTournamentMatch(tournId, opponentName, roundNumber) {
-    this.resetState();
-    this.isTournamentMatch = true;
+  startTournamentMatch(tournId, opponentName, roundNumber) {
+    this.gameMode = 'tournament';
     this.tournamentId = tournId;
     audio.play('UI_CLICK');
 
@@ -56,11 +75,32 @@ class GameController {
     const roundTitle = roundTitles[roundNumber] || `ROUND ${roundNumber}`;
     this._setMatchmakingStatus(`TOURNAMENT: ${roundTitle}`, `Loading match against ${opponentName}...`);
 
+    serverApi.findMatch(store.getState().player, 'tournament', opponentName, tournId)
+      .then(matchData => this._handleMatchFound(matchData))
+      .catch(err => console.error('Tournament match start error:', err));
+  }
+
+  /**
+   * Begins Matchmaking Queue
+   */
+  async startMatchmaking() {
+    this.resetState();
+    this._toggleView('matchmaking');
+
+    const modeTitles = {
+      free: { title: 'FREE PLAY: MATCHMAKING', desc: 'Finding a competitive challenger in your rank tier...' },
+      coins: { title: 'COIN DUEL: MATCHMAKING', desc: 'Stakes: 50 RPS Coins • Winner takes 100 RPS Coins' },
+      tournament: { title: 'TOURNAMENT MATCHMAKING', desc: 'Loading bracket match session...' }
+    };
+
+    const info = modeTitles[this.gameMode] || modeTitles.free;
+    this._setMatchmakingStatus(info.title, info.desc);
+
     try {
-      const matchData = await serverApi.findMatch(store.getState().player, true, opponentName, tournId);
+      const matchData = await serverApi.findMatch(store.getState().player, this.gameMode);
       this._handleMatchFound(matchData);
     } catch (err) {
-      console.error('Tournament match start error:', err);
+      console.error('Matchmaking error:', err);
     }
   }
 
@@ -73,7 +113,7 @@ class GameController {
 
     setTimeout(() => {
       this.enterArena();
-    }, 600);
+    }, 550);
   }
 
   _setMatchmakingStatus(title, status) {
@@ -149,7 +189,6 @@ class GameController {
 
   _handleCountdownTimeout() {
     if (!this.isLockedIn) {
-      // Auto pick a random choice if player timed out
       const choices = ['rock', 'paper', 'scissors'];
       const autoChoice = choices[Math.floor(Math.random() * choices.length)];
       this.selectChoice(autoChoice);
@@ -218,7 +257,6 @@ class GameController {
     if (waitBanner) waitBanner.classList.remove('active');
     if (clashStage) clashStage.classList.add('active');
 
-    // Set clash fighter icons
     this._setClashFighterIcon('player-clash-icon', serverResult.playerChoice);
     this._setClashFighterIcon('opponent-clash-icon', serverResult.opponentChoice);
 
@@ -230,7 +268,6 @@ class GameController {
       opponentNode.classList.add('clash-charge-right');
     }
 
-    // Impact timing
     setTimeout(() => {
       audio.play('CLASH_IMPACT');
       vfx.flash('rgba(0, 240, 255, 0.35)', 120);
@@ -239,7 +276,6 @@ class GameController {
       vfx.spawnClashSparks(clashBox.left + clashBox.width / 2, clashBox.top + clashBox.height / 2);
       vfx.triggerGlitch('.clash-vs-text', 450);
 
-      // Show result
       setTimeout(() => {
         this.showResult(serverResult);
       }, 900);
@@ -285,8 +321,13 @@ class GameController {
 
     if (rpsDeltaEl) {
       const delta = serverResult.rpsCoinsDelta;
-      rpsDeltaEl.textContent = (delta >= 0 ? '+' : '') + delta + ' RPS';
-      rpsDeltaEl.className = 'reward-item-val ' + (delta > 0 ? 'green' : (delta < 0 ? 'crimson' : 'amber'));
+      if (this.gameMode === 'free') {
+        rpsDeltaEl.textContent = 'FREE (0 RPS)';
+        rpsDeltaEl.className = 'reward-item-val cyan';
+      } else {
+        rpsDeltaEl.textContent = (delta >= 0 ? '+' : '') + delta + ' RPS';
+        rpsDeltaEl.className = 'reward-item-val ' + (delta > 0 ? 'green' : (delta < 0 ? 'crimson' : 'amber'));
+      }
     }
 
     if (eloDeltaEl) {
@@ -296,7 +337,7 @@ class GameController {
     }
 
     if (rematchBtn) {
-      if (this.isTournamentMatch) {
+      if (this.gameMode === 'tournament') {
         rematchBtn.textContent = '🏆 VIEW BRACKET';
       } else {
         rematchBtn.textContent = '⚔️ REMATCH [SPACE]';
@@ -321,17 +362,19 @@ class GameController {
       serverResult.playerChoice,
       serverResult.opponentChoice,
       serverResult.rpsCoinsDelta,
-      this.isTournamentMatch,
+      serverResult.eloDelta,
+      this.gameMode,
+      this.gameMode === 'tournament',
       this.tournamentId
     );
   }
 
   /**
-   * Rematch / Next Action
+   * Rematch Action (Continues in same mode)
    */
   rematch() {
     audio.play('UI_CLICK');
-    if (this.isTournamentMatch) {
+    if (this.gameMode === 'tournament') {
       window.dispatchEvent(new CustomEvent('rps:navigate', { detail: { page: 'tournaments' } }));
     } else {
       this.startMatchmaking();
@@ -397,13 +440,16 @@ class GameController {
   }
 
   _toggleView(viewName) {
+    const modeSelectScreen = document.getElementById('play-mode-select-screen');
     const matchView = document.getElementById('game-matchmaking-screen');
     const arenaView = document.getElementById('game-arena-screen');
+
+    if (modeSelectScreen) modeSelectScreen.style.display = 'none';
 
     if (viewName === 'matchmaking') {
       if (matchView) matchView.classList.add('active');
       if (arenaView) arenaView.style.display = 'none';
-    } else {
+    } else if (viewName === 'arena') {
       if (matchView) matchView.classList.remove('active');
       if (arenaView) arenaView.style.display = 'flex';
     }
